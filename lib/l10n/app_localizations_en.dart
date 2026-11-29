@@ -1103,21 +1103,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String regionsAndPlaces(int regions, int places) {
+  String placesCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
-      regions,
+      count,
       locale: localeName,
-      other: '$regions regions',
-      one: '1 region',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      places,
-      locale: localeName,
-      other: '$places places',
+      other: '$count places',
       one: '1 place',
     );
-    return '$_temp0 · $_temp1';
+    return '$_temp0';
   }
+
+  @override
+  String get zoomIn => 'Zoom in';
+
+  @override
+  String get zoomOut => 'Zoom out';
 
   @override
   String get worldEmpty => 'Places you save light up their country here.';

@@ -324,6 +324,8 @@
   "worldSubtitleMine": "Dünyada kaydettiğin her yer",
   "worldSubtitleOf": "Dünyada kaydettiği her yer",
   "countriesOf": "/ {total} ülke",
-  "regionsAndPlaces": "{regions} bölge · {places} yer",
+  "placesCount": "{count} yer",
+  "zoomIn": "Yakınlaştır",
+  "zoomOut": "Uzaklaştır",
   "worldEmpty": "Kaydettiğin yerler ülkesini burada aydınlatır."
 }

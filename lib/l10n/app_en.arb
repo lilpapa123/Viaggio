@@ -564,16 +564,15 @@
       }
     }
   },
-  "regionsAndPlaces": "{regions, plural, =1{1 region} other{{regions} regions}} · {places, plural, =1{1 place} other{{places} places}}",
-  "@regionsAndPlaces": {
+  "placesCount": "{count, plural, =1{1 place} other{{count} places}}",
+  "@placesCount": {
     "placeholders": {
-      "regions": {
-        "type": "int"
-      },
-      "places": {
+      "count": {
         "type": "int"
       }
     }
   },
+  "zoomIn": "Zoom in",
+  "zoomOut": "Zoom out",
   "worldEmpty": "Places you save light up their country here."
 }

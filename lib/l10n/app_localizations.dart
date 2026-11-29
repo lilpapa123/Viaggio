@@ -2044,11 +2044,23 @@ abstract class AppLocalizations {
   /// **'of {total} countries'**
   String countriesOf(int total);
 
-  /// No description provided for @regionsAndPlaces.
+  /// No description provided for @placesCount.
   ///
   /// In en, this message translates to:
-  /// **'{regions, plural, =1{1 region} other{{regions} regions}} · {places, plural, =1{1 place} other{{places} places}}'**
-  String regionsAndPlaces(int regions, int places);
+  /// **'{count, plural, =1{1 place} other{{count} places}}'**
+  String placesCount(int count);
+
+  /// No description provided for @zoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get zoomIn;
+
+  /// No description provided for @zoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get zoomOut;
 
   /// No description provided for @worldEmpty.
   ///

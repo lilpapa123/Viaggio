@@ -12,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class WorldMap {
   WorldMap._({
     required this.size,
-    required this.graticule,
     required this.countries,
     required this.scale,
     required this.translate,
@@ -24,7 +23,6 @@ class WorldMap {
     final translate = (json['translate'] as List).cast<num>();
     return WorldMap._(
       size: Size((json['w'] as num).toDouble(), (json['h'] as num).toDouble()),
-      graticule: parseSvgPath(json['grat'] as String),
       countries: [
         for (final c in json['countries'] as List)
           MapCountry._fromJson(c as Map<String, dynamic>),
@@ -38,7 +36,6 @@ class WorldMap {
 
   /// The map's own size at zoom 1; it fills the screen's height.
   final Size size;
-  final Path graticule;
   final List<MapCountry> countries;
 
   /// Mercator scale and the position of 0°, 0°.

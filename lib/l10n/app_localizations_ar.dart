@@ -1103,9 +1103,23 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String regionsAndPlaces(int regions, int places) {
-    return '$regions مناطق · $places أماكن';
+  String placesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مكانًا',
+      few: '$count أماكن',
+      two: 'مكانان',
+      one: 'مكان واحد',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get zoomIn => 'تكبير';
+
+  @override
+  String get zoomOut => 'تصغير';
 
   @override
   String get worldEmpty => 'الأماكن التي تحفظها تضيء دولتها هنا.';

@@ -1105,9 +1105,15 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String regionsAndPlaces(int regions, int places) {
-    return '$regions bölge · $places yer';
+  String placesCount(int count) {
+    return '$count yer';
   }
+
+  @override
+  String get zoomIn => 'Yakınlaştır';
+
+  @override
+  String get zoomOut => 'Uzaklaştır';
 
   @override
   String get worldEmpty => 'Kaydettiğin yerler ülkesini burada aydınlatır.';

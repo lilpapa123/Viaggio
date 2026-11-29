@@ -17,11 +17,10 @@ import 'package:favorite_places/widgets/pill_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// One person's places on the design's drawn world map: countries they
-/// have been to in light green, regions with a saved place in deep green
-/// and regions they have only been to (from their phone's location) in a
-/// lighter green, a pin per place, and how many of the world's countries
-/// that is. It fills the screen and opens on Europe; pinch or drag to move.
+/// One person's places on the design's drawn world map: countries with a
+/// saved place, or a region they have been to (from their phone's
+/// location), in light green, a pin per place, and how many of the world's
+/// countries that is. It fills the screen and opens on Europe; pinch or drag to move.
 /// Zoomed out, nearby pins join into one with a count. Opening your own map
 /// marks the region you are in. Drawn from a bundled asset, so it needs no
 /// map service. Tap a pin for its name, tap the name to open the place.
@@ -34,7 +33,13 @@ class WorldMapScreen extends ConsumerStatefulWidget {
   ConsumerState<WorldMapScreen> createState() => _WorldMapScreenState();
 }
 
-class _WorldMapScreenState extends ConsumerState<WorldMapScreen> {
+class _WorldMapScreenState extends ConsumerState<WorldMapScreen>
+    with SingleTickerProviderStateMixin {
+  /// One trip there and back for every ship.
+  late final AnimationController _sail = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 60),
+  );
   final TransformationController _zoom = TransformationController();
   bool _placed = false;
   String? _selectedId;
@@ -73,7 +78,14 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    MediaQuery.disableAnimationsOf(context) ? _sail.stop() : _sail.repeat();
+  }
+
+  @override
   void dispose() {
+    _sail.dispose();
     for (final name in _nameCache.values) {
       name.dispose();
     }
@@ -104,6 +116,30 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen> {
       _nameCache.clear();
     }
     return _nameCache;
+  }
+
+  /// The screen and the map's size at zoom 1, for the zoom buttons.
+  Size _view = Size.zero;
+  Size _content = Size.zero;
+
+  /// Zooms by [factor] around the middle of the screen, keeping the map
+  /// covering the screen.
+  void _zoomBy(double factor) {
+    final k = _zoom.value.getMaxScaleOnAxis();
+    final to = (k * factor).clamp(1.0, 10.0);
+    final f = to / k;
+    final at = _view.center(Offset.zero);
+    final m = Matrix4.translationValues(at.dx, at.dy, 0)
+      ..multiply(Matrix4.diagonal3Values(f, f, 1))
+      ..multiply(Matrix4.translationValues(-at.dx, -at.dy, 0))
+      ..multiply(_zoom.value);
+    final t = m.getTranslation();
+    m.setTranslationRaw(
+      t.x.clamp(math.min(0.0, _view.width - _content.width * to), 0.0),
+      t.y.clamp(math.min(0.0, _view.height - _content.height * to), 0.0),
+      0,
+    );
+    _zoom.value = m;
   }
 
   /// Zooms in twice as far around [at], to open a group of pins.
@@ -140,6 +176,8 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen> {
                 // The map fills the screen's height, as in the design.
                 final scale = box.maxHeight / map.size.height;
                 final content = map.size * scale;
+                _view = box.biggest;
+                _content = content;
                 if (!_placed) {
                   _placed = true;
                   final x = math.min(
@@ -182,6 +220,16 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen> {
                         ),
                       ),
                     ),
+                    // The design's ships, under the names and pins.
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: AnimatedBuilder(
+                          animation: Listenable.merge([_zoom, _sail]),
+                          builder: (context, _) =>
+                              Stack(children: _ships(map, scale, dark)),
+                        ),
+                      ),
+                    ),
                     // Country names, sized for the screen, where they fit.
                     Positioned.fill(
                       child: IgnorePointer(
@@ -217,6 +265,29 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen> {
                       ),
                     ),
                     Positioned(
+                      right: AppSpace.page - 4,
+                      bottom: bottomBarClearance(context) + 52 + 150,
+                      child: Column(
+                        children: [
+                          CircleIconButton(
+                            icon: AppIcon('plus', color: AppColors.ink),
+                            semanticLabel: l10n.zoomIn,
+                            background: AppColors.surface,
+                            shadow: true,
+                            onPressed: () => _zoomBy(1.6),
+                          ),
+                          const SizedBox(height: 8),
+                          CircleIconButton(
+                            icon: AppIcon('minus', color: AppColors.ink),
+                            semanticLabel: l10n.zoomOut,
+                            background: AppColors.surface,
+                            shadow: true,
+                            onPressed: () => _zoomBy(1 / 1.6),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
                       left: AppSpace.page - 4,
                       right: AppSpace.page - 4,
                       bottom: bottomBarClearance(context) + 52,
@@ -226,6 +297,71 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen> {
                 );
               },
             ),
+    );
+  }
+
+  /// The ships at sea, sailing back and forth. They grow with the map, so
+  /// at full zoom a ship fills much of the screen.
+  List<Widget> _ships(WorldMap map, double scale, bool dark) {
+    final matrix = _zoom.value;
+    final zoom = matrix.getMaxScaleOnAxis();
+    final theme = dark ? 'night' : 'day';
+    final turn = _sail.value * 2 * math.pi;
+    return [
+      for (final (i, (model, lat, lng, width, facingLeft)) in _fleet.indexed)
+        _ship(
+          map,
+          matrix,
+          zoom,
+          scale,
+          theme,
+          model,
+          lat,
+          lng,
+          width,
+          facingLeft,
+          turn + i,
+        ),
+    ];
+  }
+
+  /// A ship up to 2.5° of longitude either side of its spot, starting the
+  /// way the design faces it and turning round at each end.
+  Widget _ship(
+    WorldMap map,
+    Matrix4 matrix,
+    double zoom,
+    double scale,
+    String theme,
+    String model,
+    double lat,
+    double lng,
+    double width,
+    bool facingLeft,
+    double phase,
+  ) {
+    final way = facingLeft ? -1 : 1;
+    final heading = way * math.cos(phase);
+    return Positioned(
+      left: 0,
+      top: 0,
+      child: Transform.translate(
+        offset: MatrixUtils.transformPoint(
+          matrix,
+          map.project(lat, lng + way * math.sin(phase) * 2.5) * scale,
+        ),
+        child: FractionalTranslation(
+          translation: const Offset(-.5, -.5),
+          child: Transform.flip(
+            flipX: heading < 0,
+            child: Image.asset(
+              'assets/maps/ship_${model}_$theme.png',
+              // The image has a margin around the ship for its shadow.
+              width: width * scale * zoom * 1.2,
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -349,14 +485,27 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen> {
   }
 }
 
+/// The design's ships: model, latitude, longitude, width at zoom 1 in map
+/// units, and whether it faces left.
+const _fleet = [
+  ('liner', 44.0, -36.0, 30.0, false),
+  ('brig', 40.5, -16.0, 20.0, false),
+  ('cruise', 33.6, 30.0, 26.0, true),
+  ('cruise', 16.0, -74.0, 26.0, false),
+  ('liner', -24.0, -22.0, 30.0, true),
+  ('cruise', -12.0, 74.0, 28.0, true),
+  ('brig', 28.0, -150.0, 22.0, false),
+  ('liner', 12.0, 160.0, 30.0, true),
+  ('brig', -30.0, 112.0, 20.0, false),
+];
+
 /// Where one person's places and visits fall on the map.
 class _Visit {
-  _Visit._(this.pins, this.countries, this.saved, this.been);
+  _Visit._(this.pins, this.countries);
 
   factory _Visit.of(WorldMap map, List<Place> places, Set<String> beenKeys) {
     final pins = <(Place, Offset)>[];
     final countries = <MapCountry>{};
-    final saved = <MapCountry, Set<int>>{};
     for (final place in places) {
       final location = place.location;
       if (location == null) {
@@ -365,42 +514,20 @@ class _Visit {
       final point = map.project(location.latitude, location.longitude);
       pins.add((place, point));
       final country = map.countryAt(point);
-      if (country == null) {
-        continue;
-      }
-      countries.add(country);
-      final region = country.regionAt(point);
-      if (region != null) {
-        saved.putIfAbsent(country, () => {}).add(region);
+      if (country != null) {
+        countries.add(country);
       }
     }
-    // Regions from the phone's location, unless a saved place covers them.
-    final been = <MapCountry, Set<int>>{};
-    for (final country in map.countries) {
-      for (var i = 0; i < country.regions.length; i++) {
-        if (beenKeys.contains(country.regionKey(i)) &&
-            !(saved[country]?.contains(i) ?? false)) {
-          been.putIfAbsent(country, () => {}).add(i);
-          countries.add(country);
-        }
-      }
-    }
-    return _Visit._(pins, countries, saved, been);
+    // Countries from the phone's location: a region key is "Country#3".
+    final been = {for (final key in beenKeys) key.split('#').first};
+    countries.addAll(map.countries.where((c) => been.contains(c.name)));
+    return _Visit._(pins, countries);
   }
 
   final List<(Place, Offset)> pins;
 
   /// Countries with a place or a visit.
   final Set<MapCountry> countries;
-
-  /// Regions with a saved place, by country.
-  final Map<MapCountry, Set<int>> saved;
-
-  /// Regions only been to, by country.
-  final Map<MapCountry, Set<int>> been;
-
-  int get regionCount =>
-      [...saved.values, ...been.values].fold(0, (sum, r) => sum + r.length);
 
   /// The countries' codes, once each (Northern Cyprus counts as Cyprus).
   List<String> get codes => {for (final c in countries) c.code}.toList();
@@ -425,61 +552,28 @@ class _WorldPainter extends CustomPainter {
   Color get _land => dark ? const Color(0xFF233451) : const Color(0xFFFFF6DA);
   Color get _visited =>
       dark ? const Color(0xFF24502A) : const Color(0xFFB9DFA3);
-  static const _region = Color(0xFF4E9E33);
-  static const _beenRegion = _MapColors.been;
-  Color get _cellLine =>
-      dark ? const Color(0x29FFFFFF) : const Color(0xFFEADBB3);
-  Color get _visitedCellLine =>
-      dark ? const Color(0x8C0E1A2B) : const Color(0xD9FFFBE6);
+  static const _visitedBorder = Color(0xFF4E9E33);
   Color get _border => dark ? const Color(0xFF0E1A2B) : const Color(0xFFE3CFA2);
-  Color get _graticule =>
-      dark ? const Color(0x0DFFFFFF) : const Color(0x142A7C13);
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas
       ..save()
       ..scale(scale);
-    // Strokes keep their on-screen width whatever the zoom.
-    final hairline = 1 / (scale * zoom);
-    canvas.drawPath(
-      map.graticule,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..color = _graticule
-        ..strokeWidth = 0.6 * hairline,
-    );
     final fill = Paint();
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.5 * hairline;
     for (final country in map.countries) {
-      final visited = visit.countries.contains(country);
-      canvas.drawPath(country.shape, fill..color = visited ? _visited : _land);
-      if (country.regions.isEmpty) {
-        continue;
-      }
-      canvas
-        ..save()
-        ..clipPath(country.shape);
-      for (final i in visit.saved[country] ?? const <int>{}) {
-        canvas.drawPath(country.regions[i], fill..color = _region);
-      }
-      for (final i in visit.been[country] ?? const <int>{}) {
-        canvas.drawPath(country.regions[i], fill..color = _beenRegion);
-      }
-      line.color = visited ? _visitedCellLine : _cellLine;
-      for (final cell in country.regions) {
-        canvas.drawPath(cell, line);
-      }
-      canvas.restore();
+      fill.color = visit.countries.contains(country) ? _visited : _land;
+      canvas.drawPath(country.shape, fill);
     }
+    // Borders keep their on-screen width whatever the zoom.
     final border = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.7 * hairline
+      ..strokeWidth = 0.7 / (scale * zoom)
       ..strokeJoin = StrokeJoin.round;
     for (final country in map.countries) {
-      border.color = visit.countries.contains(country) ? _region : _border;
+      border.color = visit.countries.contains(country)
+          ? _visitedBorder
+          : _border;
       canvas.drawPath(country.shape, border);
     }
     canvas.restore();
@@ -516,12 +610,10 @@ class _NamesPainter extends CustomPainter {
 
   TextPainter _name(MapCountry country) => names[country.name] ??= TextPainter(
     text: TextSpan(
-      text: country.name,
+      text: country.name.toUpperCase(),
       style: AppText.labelMedium(
-        color: AppColors.isDark
-            ? const Color(0xB3F3EED6)
-            : const Color(0xFF7A6A45),
-      ).copyWith(fontSize: 11, fontWeight: FontWeight.w600),
+        color: AppColors.ink.withValues(alpha: .5),
+      ).copyWith(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .66),
     ),
     textDirection: TextDirection.ltr,
     maxLines: 1,
@@ -562,11 +654,6 @@ class _NamesPainter extends CustomPainter {
   @override
   bool shouldRepaint(_NamesPainter old) =>
       old.map != map || old.scale != scale || old.names != names;
-}
-
-class _MapColors {
-  /// Regions only been to: a lighter green than regions with a saved place.
-  static const been = Color(0xFF80C162);
 }
 
 BoxDecoration _frosted() => BoxDecoration(
@@ -662,7 +749,7 @@ class _Progress extends StatelessWidget {
               Text(l10n.countriesOf(total), style: AppText.bodyStrong()),
               const Spacer(),
               Text(
-                l10n.regionsAndPlaces(visit.regionCount, visit.pins.length),
+                l10n.placesCount(visit.pins.length),
                 style: AppText.labelMedium(color: AppColors.muted)
                     .copyWith(fontSize: 12),
               ),
