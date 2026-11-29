@@ -38,4 +38,9 @@ void main() {
     final turkey = map.countries.firstWhere((c) => c.code == 'TR');
     expect(turkey.regionKey(2), 'Turkey#2');
   });
+
+  test('land and sea, for ships turning at the coast', () {
+    expect(map.isLand(map.project(40.42, -3.70)), isTrue); // Madrid
+    expect(map.isLand(map.project(33.6, 30.0)), isFalse); // east Mediterranean
+  });
 }

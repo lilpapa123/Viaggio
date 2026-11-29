@@ -110,9 +110,7 @@ class _LocationInputState extends State<LocationInput> {
         return;
       }
       if (permission == LocationPermission.deniedForever) {
-        _showMessage(
-          l10n.locationBlocked,
-        );
+        _showMessage(l10n.locationBlocked);
         return;
       }
       final position = await Geolocator.getCurrentPosition(
@@ -132,11 +130,12 @@ class _LocationInputState extends State<LocationInput> {
   }
 
   Future<void> _pickOnMap() async {
-    final picked = await Navigator.of(context, rootNavigator: true).push<LatLng>(
-      MaterialPageRoute<LatLng>(
-        builder: (ctx) => MapPickerScreen(initial: _location?.latLng),
-      ),
-    );
+    final picked = await Navigator.of(context, rootNavigator: true)
+        .push<LatLng>(
+          MaterialPageRoute<LatLng>(
+            builder: (ctx) => MapPickerScreen(initial: _location?.latLng),
+          ),
+        );
     if (!mounted || picked == null) {
       return;
     }

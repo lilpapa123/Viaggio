@@ -17,11 +17,7 @@ class EmptyPlaces extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.place_outlined,
-              size: 44,
-              color: AppColors.faint,
-            ),
+            Icon(Icons.place_outlined, size: 44, color: AppColors.faint),
             const SizedBox(height: AppSpace.md),
             Text(context.l10n.noFavoritesYet, style: AppText.title()),
             const SizedBox(height: AppSpace.sm),

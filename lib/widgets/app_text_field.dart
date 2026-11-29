@@ -60,8 +60,9 @@ class AppTextField extends StatelessWidget {
       cursorColor: AppColors.accent,
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: (maxLines > 1 ? AppText.note() : AppText.body())
-            .copyWith(color: AppColors.faint),
+        hintStyle: (maxLines > 1 ? AppText.note() : AppText.body()).copyWith(
+          color: AppColors.faint,
+        ),
         // The design draws its own counter inside the field.
         counterText: '',
         contentPadding: EdgeInsets.fromLTRB(

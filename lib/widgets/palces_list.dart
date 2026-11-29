@@ -22,8 +22,7 @@ class PalcesList extends StatelessWidget {
       ),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: places.length,
-      separatorBuilder: (context, index) =>
-          const SizedBox(height: AppSpace.lg),
+      separatorBuilder: (context, index) => const SizedBox(height: AppSpace.lg),
       itemBuilder: (context, index) {
         final place = places[index];
         return PlaceCard(

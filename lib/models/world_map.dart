@@ -59,6 +59,12 @@ class WorldMap {
         );
   }
 
+  /// Whether [point] is on land.
+  bool isLand(Offset point) => countries.any(
+    (country) =>
+        country.bounds.contains(point) && country.shape.contains(point),
+  );
+
   /// The country under [point]; a coastal place that lands just offshore
   /// (the map is 1:50m, so Istanbul falls in the Bosporus) counts for the
   /// land within 4 px. Null further out at sea.

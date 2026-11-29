@@ -15,6 +15,7 @@ import 'package:favorite_places/widgets/app_map.dart';
 import 'package:favorite_places/widgets/page_header.dart';
 import 'package:favorite_places/widgets/pill_button.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// One person's places on the design's drawn world map: countries with a
@@ -35,11 +36,42 @@ class WorldMapScreen extends ConsumerStatefulWidget {
 
 class _WorldMapScreenState extends ConsumerState<WorldMapScreen>
     with SingleTickerProviderStateMixin {
-  /// One trip there and back for every ship.
-  late final AnimationController _sail = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 60),
-  );
+  /// Moves the ships every frame.
+  late final Ticker _sail = createTicker(_tick);
+  Duration _lastTick = Duration.zero;
+
+  /// Bumps on every frame the ships move, to redraw them.
+  final ValueNotifier<int> _sailed = ValueNotifier(0);
+  List<_Ship>? _boats;
+  WorldMap? _boatsMap;
+
+  /// Map units a second.
+  static const double _shipSpeed = .2;
+
+  /// Sails each ship on; one whose bow would touch land or the map's edge
+  /// turns round instead.
+  void _tick(Duration now) {
+    final seconds = (now - _lastTick).inMicroseconds / 1e6;
+    _lastTick = now;
+    final map = _boatsMap;
+    final boats = _boats;
+    if (map == null || boats == null) {
+      return;
+    }
+    for (final ship in boats) {
+      final x = ship.x + ship.way * _shipSpeed * seconds;
+      final bow = x + ship.way * ship.width / 2;
+      // The hull is the lower part of the picture.
+      final aground =
+          bow < 0 ||
+          bow > map.size.width ||
+          map.isLand(Offset(bow, ship.y + ship.width * .12)) ||
+          map.isLand(Offset(bow, ship.y - ship.width * .05));
+      aground ? ship.way = -ship.way : ship.x = x;
+    }
+    _sailed.value++;
+  }
+
   final TransformationController _zoom = TransformationController();
   bool _placed = false;
   String? _selectedId;
@@ -80,12 +112,18 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    MediaQuery.disableAnimationsOf(context) ? _sail.stop() : _sail.repeat();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _sail.stop();
+    } else if (!_sail.isActive) {
+      _lastTick = Duration.zero;
+      _sail.start();
+    }
   }
 
   @override
   void dispose() {
     _sail.dispose();
+    _sailed.dispose();
     for (final name in _nameCache.values) {
       name.dispose();
     }
@@ -224,7 +262,7 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen>
                     Positioned.fill(
                       child: IgnorePointer(
                         child: AnimatedBuilder(
-                          animation: Listenable.merge([_zoom, _sail]),
+                          animation: Listenable.merge([_zoom, _sailed]),
                           builder: (context, _) =>
                               Stack(children: _ships(map, scale, dark)),
                         ),
@@ -300,69 +338,43 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen>
     );
   }
 
-  /// The ships at sea, sailing back and forth. They grow with the map, so
-  /// at full zoom a ship fills much of the screen.
+  /// The ships at sea, sailing until they meet land. They grow with the
+  /// map, so at full zoom a ship fills much of the screen.
   List<Widget> _ships(WorldMap map, double scale, bool dark) {
+    if (_boatsMap != map) {
+      _boatsMap = map;
+      _boats = [
+        for (final (model, lat, lng, width, facingLeft) in _fleet)
+          _Ship(model, map.project(lat, lng), width, facingLeft ? -1 : 1),
+      ];
+    }
     final matrix = _zoom.value;
     final zoom = matrix.getMaxScaleOnAxis();
     final theme = dark ? 'night' : 'day';
-    final turn = _sail.value * 2 * math.pi;
     return [
-      for (final (i, (model, lat, lng, width, facingLeft)) in _fleet.indexed)
-        _ship(
-          map,
-          matrix,
-          zoom,
-          scale,
-          theme,
-          model,
-          lat,
-          lng,
-          width,
-          facingLeft,
-          turn + i,
-        ),
-    ];
-  }
-
-  /// A ship up to 2.5° of longitude either side of its spot, starting the
-  /// way the design faces it and turning round at each end.
-  Widget _ship(
-    WorldMap map,
-    Matrix4 matrix,
-    double zoom,
-    double scale,
-    String theme,
-    String model,
-    double lat,
-    double lng,
-    double width,
-    bool facingLeft,
-    double phase,
-  ) {
-    final way = facingLeft ? -1 : 1;
-    final heading = way * math.cos(phase);
-    return Positioned(
-      left: 0,
-      top: 0,
-      child: Transform.translate(
-        offset: MatrixUtils.transformPoint(
-          matrix,
-          map.project(lat, lng + way * math.sin(phase) * 2.5) * scale,
-        ),
-        child: FractionalTranslation(
-          translation: const Offset(-.5, -.5),
-          child: Transform.flip(
-            flipX: heading < 0,
-            child: Image.asset(
-              'assets/maps/ship_${model}_$theme.png',
-              // The image has a margin around the ship for its shadow.
-              width: width * scale * zoom * 1.2,
+      for (final ship in _boats!)
+        Positioned(
+          left: 0,
+          top: 0,
+          child: Transform.translate(
+            offset: MatrixUtils.transformPoint(
+              matrix,
+              Offset(ship.x, ship.y) * scale,
+            ),
+            child: FractionalTranslation(
+              translation: const Offset(-.5, -.5),
+              child: Transform.flip(
+                flipX: ship.way < 0,
+                child: Image.asset(
+                  'assets/maps/ship_${ship.model}_$theme.png',
+                  // The image has a margin around the ship for its shadow.
+                  width: ship.width * scale * zoom * 1.2,
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    );
+    ];
   }
 
   /// Each place's pin on screen; zoomed out, pins closer than a finger
@@ -498,6 +510,19 @@ const _fleet = [
   ('liner', 12.0, 160.0, 30.0, true),
   ('brig', -30.0, 112.0, 20.0, false),
 ];
+
+/// A ship sailing east or west, in map units.
+class _Ship {
+  _Ship(this.model, Offset at, this.width, this.way) : x = at.dx, y = at.dy;
+
+  final String model;
+  final double y;
+  final double width;
+  double x;
+
+  /// 1 sailing east, -1 west.
+  int way;
+}
 
 /// Where one person's places and visits fall on the map.
 class _Visit {

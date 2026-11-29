@@ -10,21 +10,26 @@ import 'package:flutter/material.dart';
 /// [photo] is a file on this phone or an uploaded photo's URL. The image is
 /// decoded at the size it's shown ([cacheWidth]), not at the camera's full
 /// resolution, which keeps scrolling smooth.
+///
+/// It fills its box and crops to fit, unless [ownShape] is set: then it is
+/// as wide as its box and as tall as the photo's own shape makes it.
 class PlacePhoto extends StatelessWidget {
   const PlacePhoto({
     super.key,
     required this.photo,
     required this.tint,
     this.iconSize = 32,
+    this.ownShape = false,
   });
 
   final String? photo;
   final Color tint;
   final double iconSize;
+  final bool ownShape;
 
   @override
   Widget build(BuildContext context) {
-    final placeholder = ColoredBox(
+    Widget placeholder = ColoredBox(
       color: tint,
       child: Center(
         child: Icon(
@@ -34,6 +39,14 @@ class PlacePhoto extends StatelessWidget {
         ),
       ),
     );
+    if (ownShape) {
+      placeholder = AspectRatio(aspectRatio: 1, child: placeholder);
+    }
+    // Before the photo has loaded: a square of its tint.
+    final loading = ownShape
+        ? AspectRatio(aspectRatio: 1, child: ColoredBox(color: tint))
+        : ColoredBox(color: tint);
+    final height = ownShape ? null : double.infinity;
 
     final source = photo;
     if (source == null) {
@@ -57,10 +70,10 @@ class PlacePhoto extends StatelessWidget {
             ),
             fit: BoxFit.cover,
             width: double.infinity,
-            height: double.infinity,
+            height: height,
             errorBuilder: onError,
             frameBuilder: (context, child, frame, sync) =>
-                frame == null && !sync ? ColoredBox(color: tint) : child,
+                frame == null && !sync ? loading : child,
           );
         }
         return isUploadedPhoto(source)
@@ -68,17 +81,17 @@ class PlacePhoto extends StatelessWidget {
                 source,
                 fit: BoxFit.cover,
                 width: double.infinity,
-                height: double.infinity,
+                height: height,
                 cacheWidth: width,
                 errorBuilder: onError,
                 frameBuilder: (context, child, frame, sync) =>
-                    frame == null && !sync ? ColoredBox(color: tint) : child,
+                    frame == null && !sync ? loading : child,
               )
             : Image.file(
                 File(source),
                 fit: BoxFit.cover,
                 width: double.infinity,
-                height: double.infinity,
+                height: height,
                 cacheWidth: width,
                 errorBuilder: onError,
               );
