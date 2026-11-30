@@ -323,6 +323,7 @@
   "worldTitleMine": "خريطتك",
   "worldSubtitleMine": "كل مكان حفظته حول العالم",
   "worldSubtitleOf": "كل مكان حفظه حول العالم",
+  "countriesTotal": "/{total} دولة",
   "countriesOf": "من {total} دولة",
   "placesCount": "{count, plural, =1{مكان واحد} =2{مكانان} few{{count} أماكن} other{{count} مكانًا}}",
   "zoomIn": "تكبير",

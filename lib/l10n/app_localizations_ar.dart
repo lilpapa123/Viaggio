@@ -1098,6 +1098,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get worldSubtitleOf => 'كل مكان حفظه حول العالم';
 
   @override
+  String countriesTotal(int total) {
+    return '/$total دولة';
+  }
+
+  @override
   String countriesOf(int total) {
     return 'من $total دولة';
   }

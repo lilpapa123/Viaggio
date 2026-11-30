@@ -556,6 +556,15 @@
   "worldTitleMine": "Your map",
   "worldSubtitleMine": "Every place you've saved, worldwide",
   "worldSubtitleOf": "Every place they have saved, worldwide",
+  "countriesTotal": "/{total} countries",
+  "@countriesTotal": {
+    "description": "After the visited-country count in the world map header: 6/195 countries.",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "countriesOf": "of {total} countries",
   "@countriesOf": {
     "placeholders": {

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:favorite_places/l10n/l10n.dart';
+import 'package:favorite_places/models/landmarks.dart';
 import 'package:favorite_places/models/world_map.dart';
 import 'package:favorite_places/models/place.dart';
 import 'package:favorite_places/providers/auth_provider.dart';
@@ -202,6 +204,7 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen>
     final name = profile?.name ?? '';
     final been = profile?.visitedRegions ?? const <String>{};
     final map = ref.watch(worldMapProvider).value;
+    final landmarks = ref.watch(landmarksProvider).value ?? const <Landmark>[];
     final dark = AppColors.isDark;
 
     return Scaffold(
@@ -251,6 +254,8 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen>
                                       (matrix.getMaxScaleOnAxis() * 2).round() /
                                       2,
                                   dark: dark,
+                                  landmarks: landmarks,
+                                  names: _names(dark),
                                 ),
                               ),
                             ),
@@ -265,21 +270,6 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen>
                           animation: Listenable.merge([_zoom, _sailed]),
                           builder: (context, _) =>
                               Stack(children: _ships(map, scale, dark)),
-                        ),
-                      ),
-                    ),
-                    // Country names, sized for the screen, where they fit.
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: RepaintBoundary(
-                          child: CustomPaint(
-                            painter: _NamesPainter(
-                              map: map,
-                              zoom: _zoom,
-                              scale: scale,
-                              names: _names(dark),
-                            ),
-                          ),
                         ),
                       ),
                     ),
@@ -300,11 +290,14 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen>
                         subtitle: mine
                             ? l10n.worldSubtitleMine
                             : l10n.worldSubtitleOf,
+                        countries: visit.codes.length,
+                        total: map.total,
+                        places: visit.pins.length,
                       ),
                     ),
                     Positioned(
                       right: AppSpace.page - 4,
-                      bottom: bottomBarClearance(context) + 52 + 150,
+                      bottom: bottomBarClearance(context) + 52,
                       child: Column(
                         children: [
                           CircleIconButton(
@@ -324,12 +317,6 @@ class _WorldMapScreenState extends ConsumerState<WorldMapScreen>
                           ),
                         ],
                       ),
-                    ),
-                    Positioned(
-                      left: AppSpace.page - 4,
-                      right: AppSpace.page - 4,
-                      bottom: bottomBarClearance(context) + 52,
-                      child: _Progress(map: map, visit: visit),
                     ),
                   ],
                 );
@@ -558,6 +545,25 @@ class _Visit {
   List<String> get codes => {for (final c in countries) c.code}.toList();
 }
 
+/// The only countries that show their landmark; more is too busy.
+const _withLandmark = {
+  'Morocco',
+  'Egypt',
+  'South Africa',
+  'DR Congo',
+  'France',
+  'United States',
+  'Spain',
+  'Russia',
+  'Türkiye',
+  'Saudi Arabia',
+  'India',
+  'China',
+  'Australia',
+  'Brazil',
+  'Mexico',
+};
+
 class _WorldPainter extends CustomPainter {
   _WorldPainter({
     required this.map,
@@ -565,6 +571,8 @@ class _WorldPainter extends CustomPainter {
     required this.scale,
     required this.zoom,
     required this.dark,
+    required this.landmarks,
+    required this.names,
   });
 
   final WorldMap map;
@@ -572,6 +580,64 @@ class _WorldPainter extends CustomPainter {
   final double scale;
   final double zoom;
   final bool dark;
+  final List<Landmark> landmarks;
+
+  /// Each country's name, laid out once per theme.
+  final Map<String, TextPainter> names;
+
+  /// The design's 3D look: the art's darker copies stacked behind it for
+  /// depth, over a soft shadow.
+  static final _depth = Paint()
+    ..colorFilter = const ColorFilter.matrix([
+      .52, 0, 0, 0, 0, //
+      0, .52, 0, 0, 0,
+      0, 0, .52, 0, 0,
+      0, 0, 0, 1, 0,
+    ]);
+  static final _shadow = Paint()
+    ..colorFilter = const ColorFilter.mode(Color(0x47000000), BlendMode.srcIn)
+    ..imageFilter = ImageFilter.blur(sigmaX: 2.2, sigmaY: 2.2);
+  static const _artBox = Rect.fromLTWH(-12, -12, 150, 120);
+
+  void _landmark(Canvas canvas, Landmark landmark) {
+    canvas
+      ..save()
+      ..translate(landmark.icon.left, landmark.icon.top)
+      ..scale(landmark.icon.width / 120)
+      ..saveLayer(_artBox, _shadow)
+      ..translate(4, 3)
+      ..drawPicture(landmark.art)
+      ..restore()
+      ..saveLayer(_artBox, _depth);
+    for (var k = 5; k >= 1; k--) {
+      canvas
+        ..save()
+        ..translate(.55 * k, .4 * k)
+        ..drawPicture(landmark.art)
+        ..restore();
+    }
+    canvas
+      ..restore()
+      ..drawPicture(landmark.art)
+      ..restore();
+  }
+
+  /// A country's name in capitals, sized by its area, in map units.
+  TextPainter _name(Landmark landmark) =>
+      names[landmark.country] ??= TextPainter(
+        text: TextSpan(
+          text: landmark.country.toUpperCase(),
+          style: AppText.labelMedium(color: AppColors.ink.withValues(alpha: .5))
+              .copyWith(
+                fontSize: landmark.labelSize,
+                height: 1,
+                fontWeight: FontWeight.w600,
+                letterSpacing: landmark.labelSize * .06,
+              ),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
 
   // The design's day and night colours.
   Color get _land => dark ? const Color(0xFF233451) : const Color(0xFFFFF6DA);
@@ -601,6 +667,20 @@ class _WorldPainter extends CustomPainter {
           : _border;
       canvas.drawPath(country.shape, border);
     }
+    // Big countries carry their name; a chosen few also their landmark
+    // standing on the name.
+    for (final landmark in landmarks) {
+      final name = _name(landmark);
+      name.paint(
+        canvas,
+        landmark.label - Offset(name.width / 2, name.height / 2),
+      );
+    }
+    for (final landmark in landmarks) {
+      if (_withLandmark.contains(landmark.country)) {
+        _landmark(canvas, landmark);
+      }
+    }
     canvas.restore();
   }
 
@@ -610,75 +690,8 @@ class _WorldPainter extends CustomPainter {
       old.scale != scale ||
       old.zoom != zoom ||
       old.dark != dark ||
-      old.map != map;
-}
-
-/// Country names over the map, at the same size whatever the zoom; a name
-/// shows once its country is wide enough on screen and doesn't overlap a
-/// bigger country's name.
-class _NamesPainter extends CustomPainter {
-  _NamesPainter({
-    required this.map,
-    required this.zoom,
-    required this.scale,
-    required this.names,
-  }) : super(repaint: zoom);
-
-  final WorldMap map;
-  final TransformationController zoom;
-  final double scale;
-  final Map<String, TextPainter> names;
-
-  /// Biggest first, so they win a spot over their small neighbours.
-  late final List<MapCountry> _bySize = [...map.countries]
-    ..sort((a, b) => b.labelWidth.compareTo(a.labelWidth));
-
-  TextPainter _name(MapCountry country) => names[country.name] ??= TextPainter(
-    text: TextSpan(
-      text: country.name.toUpperCase(),
-      style: AppText.labelMedium(
-        color: AppColors.ink.withValues(alpha: .5),
-      ).copyWith(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .66),
-    ),
-    textDirection: TextDirection.ltr,
-    maxLines: 1,
-  )..layout();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final matrix = zoom.value;
-    final k = matrix.getMaxScaleOnAxis() * scale;
-    final screen = Offset.zero & size;
-    final taken = <Rect>[];
-    for (final country in _bySize) {
-      final width = country.labelWidth * k;
-      if (width < 40) {
-        break;
-      }
-      final at = MatrixUtils.transformPoint(matrix, country.label * scale);
-      final name = _name(country);
-      if (name.width + 8 > width) {
-        continue;
-      }
-      final box = Rect.fromCenter(
-        center: at,
-        width: name.width + 6,
-        height: name.height + 2,
-      );
-      // Whole names only: none cut off by the screen's edge.
-      if (!screen.contains(box.topLeft) ||
-          !screen.contains(box.bottomRight) ||
-          taken.any(box.overlaps)) {
-        continue;
-      }
-      taken.add(box);
-      name.paint(canvas, at - Offset(name.width / 2, name.height / 2));
-    }
-  }
-
-  @override
-  bool shouldRepaint(_NamesPainter old) =>
-      old.map != map || old.scale != scale || old.names != names;
+      old.map != map ||
+      old.landmarks != landmarks;
 }
 
 BoxDecoration _frosted() => BoxDecoration(
@@ -698,14 +711,25 @@ BoxDecoration _frosted() => BoxDecoration(
   ],
 );
 
+/// The map's title bar, with how many countries and places on its right.
 class _Header extends StatelessWidget {
-  const _Header({required this.title, required this.subtitle});
+  const _Header({
+    required this.title,
+    required this.subtitle,
+    required this.countries,
+    required this.total,
+    required this.places,
+  });
 
   final String title;
   final String subtitle;
+  final int countries;
+  final int total;
+  final int places;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
       decoration: _frosted(),
@@ -722,11 +746,18 @@ class _Header extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.heading().copyWith(fontSize: 24, height: 1.2),
+                // Shrinks to fit beside the counter rather than cut a long name.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    style: AppText.heading().copyWith(
+                      fontSize: 24,
+                      height: 1.2,
+                    ),
+                  ),
                 ),
                 Text(
                   subtitle,
@@ -738,112 +769,40 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Progress extends StatelessWidget {
-  const _Progress({required this.map, required this.visit});
-
-  final WorldMap map;
-  final _Visit visit;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final total = map.total;
-    final chips = visit.codes;
-    final done = chips.length;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: _frosted(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                '$done',
-                style: AppText.stat().copyWith(fontSize: 30, height: 1),
-              ),
-              const SizedBox(width: 8),
-              Text(l10n.countriesOf(total), style: AppText.bodyStrong()),
-              const Spacer(),
-              Text(
-                l10n.placesCount(visit.pins.length),
-                style: AppText.labelMedium(color: AppColors.muted)
-                    .copyWith(fontSize: 12),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: SizedBox(
-              height: 8,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: ColoredBox(
-                      color: AppColors.isDark
-                          ? Colors.white.withValues(alpha: .10)
-                          : AppColors.accent.withValues(alpha: .12),
-                    ),
-                  ),
-                  FractionallySizedBox(
-                    widthFactor: (done / total).clamp(0, 1),
-                    child: const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Color(0xFF2A7C13), Color(0xFF76C457)],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (chips.isEmpty)
-            Text(
-              l10n.worldEmpty,
-              style: AppText.labelMedium(color: AppColors.muted),
-            )
-          else
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
+          const SizedBox(width: 8),
+          Semantics(
+            label:
+                '$countries ${l10n.countriesOf(total)}, ${l10n.placesCount(places)}',
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                for (final code in chips)
-                  Container(
-                    height: 26,
-                    padding: const EdgeInsets.symmetric(horizontal: 9),
-                    decoration: BoxDecoration(
-                      color: AppColors.isDark
-                          ? const Color(0xFF233451)
-                          : AppColors.accentSoft,
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Center(
-                      widthFactor: 1,
-                      child: Text(
-                        code,
-                        style: AppText.labelMedium(color: AppColors.accent)
-                            .copyWith(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: .5,
-                            ),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '$countries',
+                        style: AppText.stat().copyWith(fontSize: 22, height: 1),
                       ),
-                    ),
+                      TextSpan(
+                        text: l10n.countriesTotal(total),
+                        style: AppText.labelMedium(
+                          color: AppColors.muted,
+                        ).copyWith(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ],
                   ),
+                  maxLines: 1,
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  l10n.placesCount(places),
+                  style: AppText.labelMedium(color: AppColors.muted)
+                      .copyWith(fontSize: 12, fontWeight: FontWeight.w400),
+                ),
               ],
             ),
+          ),
         ],
       ),
     );

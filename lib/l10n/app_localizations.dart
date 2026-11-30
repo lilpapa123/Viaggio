@@ -2038,6 +2038,12 @@ abstract class AppLocalizations {
   /// **'Every place they have saved, worldwide'**
   String get worldSubtitleOf;
 
+  /// After the visited-country count in the world map header: 6/195 countries.
+  ///
+  /// In en, this message translates to:
+  /// **'/{total} countries'**
+  String countriesTotal(int total);
+
   /// No description provided for @countriesOf.
   ///
   /// In en, this message translates to:

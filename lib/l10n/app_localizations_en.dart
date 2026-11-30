@@ -1098,6 +1098,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get worldSubtitleOf => 'Every place they have saved, worldwide';
 
   @override
+  String countriesTotal(int total) {
+    return '/$total countries';
+  }
+
+  @override
   String countriesOf(int total) {
     return 'of $total countries';
   }

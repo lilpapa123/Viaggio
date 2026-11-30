@@ -91,6 +91,7 @@ flutter:
     - assets/badges/
     - assets/splash/
     - assets/maps/
+    - assets/landmarks/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

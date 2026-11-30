@@ -1100,6 +1100,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get worldSubtitleOf => 'Dünyada kaydettiği her yer';
 
   @override
+  String countriesTotal(int total) {
+    return '/$total ülke';
+  }
+
+  @override
   String countriesOf(int total) {
     return '/ $total ülke';
   }

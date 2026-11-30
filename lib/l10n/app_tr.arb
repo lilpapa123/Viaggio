@@ -323,6 +323,7 @@
   "worldTitleMine": "Haritan",
   "worldSubtitleMine": "Dünyada kaydettiğin her yer",
   "worldSubtitleOf": "Dünyada kaydettiği her yer",
+  "countriesTotal": "/{total} ülke",
   "countriesOf": "/ {total} ülke",
   "placesCount": "{count} yer",
   "zoomIn": "Yakınlaştır",
