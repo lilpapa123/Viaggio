@@ -2193,6 +2193,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'For your safety, sign out and sign in again, then try once more.'**
   String get errRecentLogin;
+
+  /// No description provided for @accountSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Account settings'**
+  String get accountSettings;
+
+  /// No description provided for @accountSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone, email, password and blocked people'**
+  String get accountSettingsSubtitle;
+
+  /// No description provided for @signInAndSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'SIGN-IN AND SECURITY'**
+  String get signInAndSecurity;
+
+  /// No description provided for @emailVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Email verified'**
+  String get emailVerified;
+
+  /// No description provided for @emailNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Not verified · tap to get a link'**
+  String get emailNotVerified;
+
+  /// No description provided for @verificationSent.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a link to {email}. Open it to verify your email.'**
+  String verificationSent(String email);
+
+  /// No description provided for @changeEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Change email'**
+  String get changeEmail;
+
+  /// No description provided for @changeEmailSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with a different address'**
+  String get changeEmailSubtitle;
+
+  /// No description provided for @newEmailHint.
+  ///
+  /// In en, this message translates to:
+  /// **'New email'**
+  String get newEmailHint;
+
+  /// No description provided for @emailChangeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Check {email} and open the link to finish the change.'**
+  String emailChangeSent(String email);
+
+  /// No description provided for @changePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get changePassword;
+
+  /// No description provided for @changePasswordSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a new one'**
+  String get changePasswordSubtitle;
+
+  /// No description provided for @currentPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get currentPasswordHint;
+
+  /// No description provided for @newPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'New password (6+ characters)'**
+  String get newPasswordHint;
+
+  /// No description provided for @passwordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed.'**
+  String get passwordChanged;
+
+  /// No description provided for @blockedUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked people'**
+  String get blockedUsers;
+
+  /// No description provided for @noBlockedUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t blocked anyone.'**
+  String get noBlockedUsers;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @blockedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No one} =1{1 person} other{{count} people}}'**
+  String blockedCount(int count);
 }
 
 class _AppLocalizationsDelegate

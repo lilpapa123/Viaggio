@@ -542,8 +542,8 @@ class _Profile extends ConsumerWidget {
   }
 }
 
-/// The Account menu (top-left button): phone, profile, settings, privacy,
-/// backup, and help.
+/// The Account menu (top-left button): account settings, profile,
+/// settings, privacy, backup, and help.
 class _AccountMenu extends ConsumerWidget {
   const _AccountMenu({required this.user, required this.shownName});
 
@@ -555,12 +555,6 @@ class _AccountMenu extends ConsumerWidget {
       MaterialPageRoute<void>(
         builder: (ctx) => EditProfileScreen(user: user, shownName: shownName),
       ),
-    );
-  }
-
-  void _verifyPhone(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (ctx) => const PhoneVerifyScreen()),
     );
   }
 
@@ -590,12 +584,250 @@ class _AccountMenu extends ConsumerWidget {
     );
   }
 
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      body: GoldenHour(
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: EdgeInsets.only(bottom: bottomBarClearance(context)),
+            children: [
+              PageHeader(
+                leading: CircleIconButton(
+                  icon: AppIcon('back', color: AppColors.ink),
+                  semanticLabel: context.l10n.back,
+                  background: AppColors.surface.withValues(alpha: .82),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                title: context.l10n.menu,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(context.l10n.yourSpace, style: AppText.overline()),
+                    const SizedBox(height: 9),
+                    Container(
+                      decoration: GoldenHour.card(),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          _SettingRow(
+                            iconWidget: Icon(
+                              Icons.manage_accounts_outlined,
+                              size: 18,
+                              color: AppColors.accent,
+                            ),
+                            iconBackground: AppColors.background,
+                            title: context.l10n.accountSettings,
+                            subtitle: context.l10n.accountSettingsSubtitle,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (ctx) =>
+                                    _AccountSettingsScreen(user: user),
+                              ),
+                            ),
+                          ),
+                          const _RowDivider(),
+                          _SettingRow(
+                            icon: 'person_small',
+                            iconBackground: AppColors.background,
+                            title: context.l10n.profilePreferences,
+                            subtitle: context.l10n.makeYourselfAtHome,
+                            onTap: () => _editProfile(context, shownName),
+                          ),
+                          const _RowDivider(),
+                          _SettingRow(
+                            iconWidget: Icon(
+                              Icons.tune,
+                              size: 18,
+                              color: AppColors.accent,
+                            ),
+                            iconBackground: AppColors.background,
+                            title: context.l10n.settingsTitle,
+                            subtitle: context.l10n.settingsRowSubtitle,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (ctx) => const SettingsScreen(),
+                              ),
+                            ),
+                          ),
+                          const _RowDivider(),
+                          _SettingRow(
+                            icon: 'lock',
+                            iconBackground: AppColors.accentSoft,
+                            title: context.l10n.privateByDefault,
+                            subtitle: context.l10n.placesJustForYou,
+                            onTap: () => _info(
+                              context,
+                              context.l10n.privateByDefault,
+                              context.l10n.privateBody,
+                            ),
+                          ),
+                          const _RowDivider(),
+                          _SettingRow(
+                            icon: 'cloud',
+                            iconBackground: AppColors.background,
+                            title: context.l10n.backupSync,
+                            subtitle: context.l10n.memoriesKeptSafe,
+                            onTap: () => _info(
+                              context,
+                              context.l10n.backupSync,
+                              context.l10n.backupBody,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _HelpCard(
+                      label: context.l10n.aLittleHelpQ,
+                      onTap: () => _info(
+                        context,
+                        context.l10n.aLittleHelp,
+                        context.l10n.helpBody,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Account settings, from the menu: phone and email verification, changing
+/// the email or password, the people you blocked, and deleting the account.
+class _AccountSettingsScreen extends ConsumerStatefulWidget {
+  const _AccountSettingsScreen({required this.user});
+
+  final User user;
+
+  @override
+  ConsumerState<_AccountSettingsScreen> createState() =>
+      _AccountSettingsScreenState();
+}
+
+class _AccountSettingsScreenState
+    extends ConsumerState<_AccountSettingsScreen> {
+  User get _user => ref.read(authStateProvider).value ?? widget.user;
+
+  /// Email and password changes only apply to email sign-in accounts.
+  bool get _usesPassword =>
+      _user.email != null &&
+      _user.providerData.any((p) => p.providerId == 'password');
+
+  void _verifyPhone(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (ctx) => const PhoneVerifyScreen()),
+    );
+  }
+
+  void _say(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  String _authError(FirebaseAuthException error) {
+    final l10n = context.l10n;
+    return switch (error.code) {
+      'wrong-password' ||
+      'invalid-credential' ||
+      'missing-password' => l10n.errWrongCredentials,
+      'invalid-email' || 'missing-email' => l10n.errInvalidEmail,
+      'email-already-in-use' => l10n.errEmailInUse,
+      'weak-password' => l10n.errWeakPassword,
+      'too-many-requests' => l10n.errTooManyAttempts,
+      'network-request-failed' => l10n.noConnection,
+      'requires-recent-login' => l10n.errRecentLogin,
+      _ => l10n.somethingWentWrong,
+    };
+  }
+
+  /// Sends a link that verifies the account's email.
+  Future<void> _verifyEmail() async {
+    final l10n = context.l10n;
+    final user = _user;
+    try {
+      // Picks up a link opened in the mail app since signing in.
+      await user.reload();
+    } on FirebaseAuthException catch (_) {}
+    if ((ref.read(firebaseAuthProvider).currentUser ?? user).emailVerified) {
+      _say(l10n.emailVerified);
+      return;
+    }
+    try {
+      await user.sendEmailVerification();
+      _say(l10n.verificationSent(user.email ?? ''));
+    } on FirebaseAuthException catch (error) {
+      _say(_authError(error));
+    }
+  }
+
+  /// Asks for [fields] in a dialog; null when cancelled.
+  Future<List<String>?> _ask(
+    String title,
+    List<(String hint, bool secret, TextInputType type)> fields,
+  ) => showDialog<List<String>>(
+    context: context,
+    builder: (ctx) => _FieldsDialog(title: title, fields: fields),
+  );
+
+  /// Firebase wants a fresh sign-in before changing the email or password.
+  Future<void> _reauthenticate(String password) =>
+      _user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: _user.email!, password: password),
+      );
+
+  Future<void> _changeEmail() async {
+    final l10n = context.l10n;
+    final values = await _ask(l10n.changeEmail, [
+      (l10n.newEmailHint, false, TextInputType.emailAddress),
+      (l10n.currentPasswordHint, true, TextInputType.visiblePassword),
+    ]);
+    if (values == null) {
+      return;
+    }
+    final [email, password] = values;
+    try {
+      await _reauthenticate(password);
+      // The email changes once the link sent to the new address is opened.
+      await _user.verifyBeforeUpdateEmail(email);
+      _say(l10n.emailChangeSent(email));
+    } on FirebaseAuthException catch (error) {
+      _say(_authError(error));
+    }
+  }
+
+  Future<void> _changePassword() async {
+    final l10n = context.l10n;
+    final values = await _ask(l10n.changePassword, [
+      (l10n.currentPasswordHint, true, TextInputType.visiblePassword),
+      (l10n.newPasswordHint, true, TextInputType.visiblePassword),
+    ]);
+    if (values == null) {
+      return;
+    }
+    final [current, next] = values;
+    try {
+      await _reauthenticate(current);
+      await _user.updatePassword(next);
+      _say(l10n.passwordChanged);
+    } on FirebaseAuthException catch (error) {
+      _say(_authError(error));
+    }
+  }
+
   /// Asks to be sure (and for the password, as Firebase wants a fresh
   /// sign-in), then deletes the account's data and the account itself.
-  Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+  Future<void> _deleteAccount(BuildContext context) async {
     final l10n = context.l10n;
     final auth = ref.read(firebaseAuthProvider);
-    final current = auth.currentUser ?? user;
+    final current = auth.currentUser ?? widget.user;
     final email = current.email;
     final usesPassword =
         email != null &&
@@ -681,9 +913,14 @@ class _AccountMenu extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
     // Live, so a number verified here shows when coming back.
-    final phone = (ref.watch(authStateProvider).value ?? user).phoneNumber;
+    final user = ref.watch(authStateProvider).value ?? widget.user;
+    final phone = user.phoneNumber;
+    final noPhone = phone == null || phone.isEmpty;
+    final blocked = ref.watch(blockedIdsProvider).value ?? const <String>{};
+    final me = user.uid;
     return Scaffold(
       body: GoldenHour(
         child: SafeArea(
@@ -694,18 +931,18 @@ class _AccountMenu extends ConsumerWidget {
               PageHeader(
                 leading: CircleIconButton(
                   icon: AppIcon('back', color: AppColors.ink),
-                  semanticLabel: context.l10n.back,
+                  semanticLabel: l10n.back,
                   background: AppColors.surface.withValues(alpha: .82),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
-                title: context.l10n.menu,
+                title: l10n.accountSettings,
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(context.l10n.yourSpace, style: AppText.overline()),
+                    Text(l10n.signInAndSecurity, style: AppText.overline()),
                     const SizedBox(height: 9),
                     Container(
                       decoration: GoldenHour.card(),
@@ -714,84 +951,85 @@ class _AccountMenu extends ConsumerWidget {
                         children: [
                           _SettingRow(
                             iconWidget: Icon(
-                              phone == null || phone.isEmpty
+                              noPhone
                                   ? Icons.phone_iphone
                                   : Icons.verified_outlined,
                               size: 18,
                               color: AppColors.accent,
                             ),
-                            iconBackground: phone == null || phone.isEmpty
+                            iconBackground: noPhone
                                 ? AppColors.background
                                 : AppColors.successSoft,
-                            title: phone == null || phone.isEmpty
-                                ? context.l10n.phoneNumber
-                                : phone,
-                            subtitle: phone == null || phone.isEmpty
-                                ? context.l10n.verifyWithSms
-                                : context.l10n.verifiedTapToChange,
+                            title: noPhone ? l10n.phoneNumber : phone,
+                            subtitle: noPhone
+                                ? l10n.verifyWithSms
+                                : l10n.verifiedTapToChange,
                             onTap: () => _verifyPhone(context),
                           ),
-                          const _RowDivider(),
-                          _SettingRow(
-                            icon: 'person_small',
-                            iconBackground: AppColors.background,
-                            title: context.l10n.profilePreferences,
-                            subtitle: context.l10n.makeYourselfAtHome,
-                            onTap: () => _editProfile(context, shownName),
-                          ),
-                          const _RowDivider(),
-                          _SettingRow(
-                            iconWidget: Icon(
-                              Icons.tune,
-                              size: 18,
-                              color: AppColors.accent,
-                            ),
-                            iconBackground: AppColors.background,
-                            title: context.l10n.settingsTitle,
-                            subtitle: context.l10n.settingsRowSubtitle,
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (ctx) => const SettingsScreen(),
+                          if (_usesPassword) ...[
+                            const _RowDivider(),
+                            _SettingRow(
+                              iconWidget: Icon(
+                                user.emailVerified
+                                    ? Icons.mark_email_read_outlined
+                                    : Icons.mark_email_unread_outlined,
+                                size: 18,
+                                color: AppColors.accent,
                               ),
+                              iconBackground: user.emailVerified
+                                  ? AppColors.successSoft
+                                  : AppColors.background,
+                              title: user.email!,
+                              subtitle: user.emailVerified
+                                  ? l10n.emailVerified
+                                  : l10n.emailNotVerified,
+                              onTap: _verifyEmail,
                             ),
-                          ),
-                          const _RowDivider(),
-                          _SettingRow(
-                            icon: 'lock',
-                            iconBackground: AppColors.accentSoft,
-                            title: context.l10n.privateByDefault,
-                            subtitle: context.l10n.placesJustForYou,
-                            onTap: () => _info(
-                              context,
-                              context.l10n.privateByDefault,
-                              context.l10n.privateBody,
+                            const _RowDivider(),
+                            _SettingRow(
+                              iconWidget: Icon(
+                                Icons.alternate_email,
+                                size: 18,
+                                color: AppColors.accent,
+                              ),
+                              iconBackground: AppColors.background,
+                              title: l10n.changeEmail,
+                              subtitle: l10n.changeEmailSubtitle,
+                              onTap: _changeEmail,
                             ),
-                          ),
-                          const _RowDivider(),
-                          _SettingRow(
-                            icon: 'cloud',
-                            iconBackground: AppColors.background,
-                            title: context.l10n.backupSync,
-                            subtitle: context.l10n.memoriesKeptSafe,
-                            onTap: () => _info(
-                              context,
-                              context.l10n.backupSync,
-                              context.l10n.backupBody,
+                            const _RowDivider(),
+                            _SettingRow(
+                              icon: 'lock',
+                              iconBackground: AppColors.background,
+                              title: l10n.changePassword,
+                              subtitle: l10n.changePasswordSubtitle,
+                              onTap: _changePassword,
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    _HelpCard(
-                      label: context.l10n.aLittleHelpQ,
-                      onTap: () => _info(
-                        context,
-                        context.l10n.aLittleHelp,
-                        context.l10n.helpBody,
+                    const SizedBox(height: AppSpace.xxl),
+                    Container(
+                      decoration: GoldenHour.card(),
+                      clipBehavior: Clip.antiAlias,
+                      child: _SettingRow(
+                        iconWidget: Icon(
+                          Icons.block_rounded,
+                          size: 18,
+                          color: AppColors.accent,
+                        ),
+                        iconBackground: AppColors.background,
+                        title: l10n.blockedUsers,
+                        subtitle: l10n.blockedCount(blocked.length),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (ctx) => _BlockedScreen(me: me),
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppSpace.xxl),
                     Container(
                       decoration: GoldenHour.card(),
                       clipBehavior: Clip.antiAlias,
@@ -801,9 +1039,9 @@ class _AccountMenu extends ConsumerWidget {
                           size: 18,
                           color: AppColors.accent,
                         ),
-                        title: context.l10n.deleteAccount,
-                        subtitle: context.l10n.deleteAccountSubtitle,
-                        onTap: () => _deleteAccount(context, ref),
+                        title: l10n.deleteAccount,
+                        subtitle: l10n.deleteAccountSubtitle,
+                        onTap: () => _deleteAccount(context),
                       ),
                     ),
                   ],
@@ -811,6 +1049,187 @@ class _AccountMenu extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A dialog of text fields that pops with their trimmed values on Save.
+/// It owns the controllers, so they outlive its closing animation.
+class _FieldsDialog extends StatefulWidget {
+  const _FieldsDialog({required this.title, required this.fields});
+
+  final String title;
+  final List<(String hint, bool secret, TextInputType type)> fields;
+
+  @override
+  State<_FieldsDialog> createState() => _FieldsDialogState();
+}
+
+class _FieldsDialogState extends State<_FieldsDialog> {
+  late final _controllers = [
+    for (final _ in widget.fields) TextEditingController(),
+  ];
+
+  @override
+  void dispose() {
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, (hint, secret, type)) in widget.fields.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.md),
+          TextField(
+            controller: _controllers[i],
+            obscureText: secret,
+            keyboardType: type,
+            autocorrect: false,
+            autofocus: i == 0,
+            decoration: InputDecoration(hintText: hint),
+          ),
+        ],
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(context.l10n.cancel),
+      ),
+      TextButton(
+        onPressed: () =>
+            Navigator.of(context)
+                .pop([for (final c in _controllers) c.text.trim()]),
+        child: Text(
+          context.l10n.save,
+          style: TextStyle(color: AppColors.accent),
+        ),
+      ),
+    ],
+  );
+}
+
+/// The people you blocked, each with a button to unblock them.
+class _BlockedScreen extends ConsumerWidget {
+  const _BlockedScreen({required this.me});
+
+  final String me;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final blocked = ref.watch(blockedIdsProvider).value ?? const <String>{};
+    return Scaffold(
+      body: GoldenHour(
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: EdgeInsets.only(bottom: bottomBarClearance(context)),
+            children: [
+              PageHeader(
+                leading: CircleIconButton(
+                  icon: AppIcon('back', color: AppColors.ink),
+                  semanticLabel: l10n.back,
+                  background: AppColors.surface.withValues(alpha: .82),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                title: l10n.blockedUsers,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+                child: Container(
+                  decoration: GoldenHour.card(),
+                  clipBehavior: Clip.antiAlias,
+                  child: blocked.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            l10n.noBlockedUsers,
+                            style: AppText.meta(),
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            for (final (i, uid) in blocked.indexed) ...[
+                              if (i > 0) const _RowDivider(),
+                              _BlockedRow(me: me, uid: uid),
+                            ],
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Someone you blocked, with a button to unblock them.
+class _BlockedRow extends ConsumerWidget {
+  const _BlockedRow({required this.me, required this.uid});
+
+  final String me;
+  final String uid;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(profileProvider(uid)).value;
+    final name = profile?.name ?? '';
+    return SizedBox(
+      height: 64,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: AppColors.accentSoft,
+              child: Text(
+                name.isEmpty ? '?' : name[0].toUpperCase(),
+                style: AppText.bodyStrong(color: AppColors.accent),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.bodyStrong(),
+                  ),
+                  if (profile != null && profile.username.isNotEmpty)
+                    Text(
+                      '@${profile.username}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.meta(),
+                    ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () =>
+                  toggleBlock(ref, me: me, other: uid, blocked: true),
+              child: Text(
+                context.l10n.unblock,
+                style: AppText.label(color: AppColors.accent),
+              ),
+            ),
+          ],
         ),
       ),
     );

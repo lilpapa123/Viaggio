@@ -1193,4 +1193,77 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get errRecentLogin =>
       'لحمايتك، سجّل الخروج ثم سجّل الدخول مرة أخرى، ثم حاول مجددًا.';
+
+  @override
+  String get accountSettings => 'إعدادات الحساب';
+
+  @override
+  String get accountSettingsSubtitle =>
+      'الهاتف والبريد وكلمة المرور والمحظورون';
+
+  @override
+  String get signInAndSecurity => 'تسجيل الدخول والأمان';
+
+  @override
+  String get emailVerified => 'تم تأكيد البريد الإلكتروني';
+
+  @override
+  String get emailNotVerified => 'غير مؤكد · اضغط لإرسال رابط';
+
+  @override
+  String verificationSent(String email) {
+    return 'أرسلنا رابطًا إلى $email. افتحه لتأكيد بريدك.';
+  }
+
+  @override
+  String get changeEmail => 'تغيير البريد الإلكتروني';
+
+  @override
+  String get changeEmailSubtitle => 'سجّل الدخول بعنوان آخر';
+
+  @override
+  String get newEmailHint => 'البريد الجديد';
+
+  @override
+  String emailChangeSent(String email) {
+    return 'تحقق من $email وافتح الرابط لإكمال التغيير.';
+  }
+
+  @override
+  String get changePassword => 'تغيير كلمة المرور';
+
+  @override
+  String get changePasswordSubtitle => 'اختر كلمة جديدة';
+
+  @override
+  String get currentPasswordHint => 'كلمة المرور الحالية';
+
+  @override
+  String get newPasswordHint => 'كلمة مرور جديدة، 6 أحرف على الأقل';
+
+  @override
+  String get passwordChanged => 'تم تغيير كلمة المرور.';
+
+  @override
+  String get blockedUsers => 'المحظورون';
+
+  @override
+  String get noBlockedUsers => 'لم تحظر أحدًا.';
+
+  @override
+  String get save => 'حفظ';
+
+  @override
+  String blockedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شخصًا',
+      few: '$count أشخاص',
+      two: 'شخصان',
+      one: 'شخص واحد',
+      zero: 'لا أحد',
+    );
+    return '$_temp0';
+  }
 }

@@ -1187,4 +1187,74 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get errRecentLogin =>
       'Güvenliğin için çıkış yapıp tekrar giriş yap, sonra yeniden dene.';
+
+  @override
+  String get accountSettings => 'Hesap ayarları';
+
+  @override
+  String get accountSettingsSubtitle =>
+      'Telefon, e-posta, şifre ve engellenenler';
+
+  @override
+  String get signInAndSecurity => 'GİRİŞ VE GÜVENLİK';
+
+  @override
+  String get emailVerified => 'E-posta doğrulandı';
+
+  @override
+  String get emailNotVerified => 'Doğrulanmadı · bağlantı için dokun';
+
+  @override
+  String verificationSent(String email) {
+    return '$email adresine bir bağlantı gönderdik. E-postanı doğrulamak için aç.';
+  }
+
+  @override
+  String get changeEmail => 'E-postayı değiştir';
+
+  @override
+  String get changeEmailSubtitle => 'Başka bir adresle giriş yap';
+
+  @override
+  String get newEmailHint => 'Yeni e-posta';
+
+  @override
+  String emailChangeSent(String email) {
+    return 'Değişikliği bitirmek için $email adresindeki bağlantıyı aç.';
+  }
+
+  @override
+  String get changePassword => 'Şifreyi değiştir';
+
+  @override
+  String get changePasswordSubtitle => 'Yeni bir şifre seç';
+
+  @override
+  String get currentPasswordHint => 'Mevcut şifre';
+
+  @override
+  String get newPasswordHint => 'Yeni şifre, en az 6 karakter';
+
+  @override
+  String get passwordChanged => 'Şifre değiştirildi.';
+
+  @override
+  String get blockedUsers => 'Engellenenler';
+
+  @override
+  String get noBlockedUsers => 'Kimseyi engellemedin.';
+
+  @override
+  String get save => 'Kaydet';
+
+  @override
+  String blockedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kişi',
+      zero: 'Kimse',
+    );
+    return '$_temp0';
+  }
 }

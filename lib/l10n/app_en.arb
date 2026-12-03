@@ -610,5 +610,45 @@
         "type": "String"
       }
     }
+  },
+  "accountSettings": "Account settings",
+  "accountSettingsSubtitle": "Phone, email, password and blocked people",
+  "signInAndSecurity": "SIGN-IN AND SECURITY",
+  "emailVerified": "Email verified",
+  "emailNotVerified": "Not verified · tap to get a link",
+  "verificationSent": "We sent a link to {email}. Open it to verify your email.",
+  "@verificationSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "changeEmail": "Change email",
+  "changeEmailSubtitle": "Sign in with a different address",
+  "newEmailHint": "New email",
+  "emailChangeSent": "Check {email} and open the link to finish the change.",
+  "@emailChangeSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "changePassword": "Change password",
+  "changePasswordSubtitle": "Pick a new one",
+  "currentPasswordHint": "Current password",
+  "newPasswordHint": "New password (6+ characters)",
+  "passwordChanged": "Password changed.",
+  "blockedUsers": "Blocked people",
+  "noBlockedUsers": "You haven't blocked anyone.",
+  "save": "Save",
+  "blockedCount": "{count, plural, =0{No one} =1{1 person} other{{count} people}}",
+  "@blockedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

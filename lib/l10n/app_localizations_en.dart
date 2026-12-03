@@ -1191,4 +1191,75 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errRecentLogin =>
       'For your safety, sign out and sign in again, then try once more.';
+
+  @override
+  String get accountSettings => 'Account settings';
+
+  @override
+  String get accountSettingsSubtitle =>
+      'Phone, email, password and blocked people';
+
+  @override
+  String get signInAndSecurity => 'SIGN-IN AND SECURITY';
+
+  @override
+  String get emailVerified => 'Email verified';
+
+  @override
+  String get emailNotVerified => 'Not verified · tap to get a link';
+
+  @override
+  String verificationSent(String email) {
+    return 'We sent a link to $email. Open it to verify your email.';
+  }
+
+  @override
+  String get changeEmail => 'Change email';
+
+  @override
+  String get changeEmailSubtitle => 'Sign in with a different address';
+
+  @override
+  String get newEmailHint => 'New email';
+
+  @override
+  String emailChangeSent(String email) {
+    return 'Check $email and open the link to finish the change.';
+  }
+
+  @override
+  String get changePassword => 'Change password';
+
+  @override
+  String get changePasswordSubtitle => 'Pick a new one';
+
+  @override
+  String get currentPasswordHint => 'Current password';
+
+  @override
+  String get newPasswordHint => 'New password (6+ characters)';
+
+  @override
+  String get passwordChanged => 'Password changed.';
+
+  @override
+  String get blockedUsers => 'Blocked people';
+
+  @override
+  String get noBlockedUsers => 'You haven\'t blocked anyone.';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String blockedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+      zero: 'No one',
+    );
+    return '$_temp0';
+  }
 }

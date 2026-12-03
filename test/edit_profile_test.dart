@@ -13,9 +13,15 @@ import 'package:favorite_places/screens/edit_profile.dart';
 import 'package:favorite_places/services/profile_photo.dart';
 import 'package:favorite_places/widgets/page_header.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:favorite_places/widgets/pill_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _PasswordSignIn extends Fake implements UserInfo {
+  @override
+  String get providerId => 'password';
+}
 
 class _User extends Fake implements User {
   _User({this.name = 'Khalid'});
@@ -32,6 +38,10 @@ class _User extends Fake implements User {
   String? get photoURL => null;
   @override
   String? get phoneNumber => null;
+  @override
+  bool get emailVerified => false;
+  @override
+  List<UserInfo> get providerData => [_PasswordSignIn()];
   @override
   Future<void> updateDisplayName(String? displayName) async {
     nameWritten = true;
@@ -698,6 +708,45 @@ void main() {
       await tester.pumpAndSettle();
       FlutterError.onError = report;
       expect(find.byType(EditProfileScreen), findsOneWidget);
+    });
+
+    testWidgets('"Account settings" holds the phone, blocked people and '
+        'deleting', (tester) async {
+      final report = FlutterError.onError!;
+      await show(tester);
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Account settings'));
+      await tester.pumpAndSettle();
+      FlutterError.onError = report;
+      expect(find.text('Phone number'), findsOneWidget);
+      expect(find.text('Not verified · tap to get a link'), findsOneWidget);
+      expect(find.text('Change email'), findsOneWidget);
+      expect(find.text('Change password'), findsOneWidget);
+      expect(find.text('No one'), findsOneWidget);
+      await tester.tap(find.text('Blocked people'));
+      await tester.pumpAndSettle();
+      expect(find.text("You haven't blocked anyone."), findsOneWidget);
+      await tester.tap(find.byType(CircleIconButton).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Delete account'), findsOneWidget);
+    });
+
+    testWidgets('the change password dialog closes cleanly', (tester) async {
+      final report = FlutterError.onError!;
+      await show(tester);
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Account settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change password'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'old');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      FlutterError.onError = report;
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AlertDialog), findsNothing);
     });
 
     testWidgets('the photo can be removed from the editor', (tester) async {
