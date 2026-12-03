@@ -1126,4 +1126,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get worldEmpty => 'Places you save light up their country here.';
+
+  @override
+  String get more => 'More';
+
+  @override
+  String get reportPost => 'Report post';
+
+  @override
+  String get reportAccount => 'Report account';
+
+  @override
+  String get reportWhy => 'Why are you reporting this?';
+
+  @override
+  String get reasonSpam => 'Spam';
+
+  @override
+  String get reasonInappropriate => 'Nudity or inappropriate content';
+
+  @override
+  String get reasonHarassment => 'Harassment or hate';
+
+  @override
+  String get reasonOther => 'Something else';
+
+  @override
+  String get reportSent => 'Thanks for telling us. We\'ll review it.';
+
+  @override
+  String get block => 'Block';
+
+  @override
+  String get unblock => 'Unblock';
+
+  @override
+  String blockConfirm(String name) {
+    return 'Block $name?';
+  }
+
+  @override
+  String get blockBody =>
+      'You won\'t see their places, comments or messages, and you\'ll stop following each other. They won\'t be told.';
+
+  @override
+  String get youBlocked => 'You blocked this person.';
+
+  @override
+  String get deleteAccount => 'Delete account';
+
+  @override
+  String get deleteAccountSubtitle => 'Remove your profile and places';
+
+  @override
+  String get deleteAccountBody =>
+      'This permanently deletes your profile, username, places, photos and follows. It can\'t be undone.';
+
+  @override
+  String get confirmPasswordHint => 'Your password, to confirm';
+
+  @override
+  String get deleteForever => 'Delete forever';
+
+  @override
+  String get errRecentLogin =>
+      'For your safety, sign out and sign in again, then try once more.';
 }

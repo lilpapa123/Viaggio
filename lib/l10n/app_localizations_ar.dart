@@ -1128,4 +1128,69 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get worldEmpty => 'الأماكن التي تحفظها تضيء دولتها هنا.';
+
+  @override
+  String get more => 'المزيد';
+
+  @override
+  String get reportPost => 'الإبلاغ عن المنشور';
+
+  @override
+  String get reportAccount => 'الإبلاغ عن الحساب';
+
+  @override
+  String get reportWhy => 'لماذا تبلغ عن هذا؟';
+
+  @override
+  String get reasonSpam => 'رسائل مزعجة';
+
+  @override
+  String get reasonInappropriate => 'عري أو محتوى غير لائق';
+
+  @override
+  String get reasonHarassment => 'تحرش أو كراهية';
+
+  @override
+  String get reasonOther => 'شيء آخر';
+
+  @override
+  String get reportSent => 'شكرًا لإخبارنا. سنراجع الأمر.';
+
+  @override
+  String get block => 'حظر';
+
+  @override
+  String get unblock => 'إلغاء الحظر';
+
+  @override
+  String blockConfirm(String name) {
+    return 'حظر $name؟';
+  }
+
+  @override
+  String get blockBody =>
+      'لن ترى أماكنه أو تعليقاته أو رسائله، وستتوقفان عن متابعة بعضكما. لن يتم إخباره.';
+
+  @override
+  String get youBlocked => 'لقد حظرت هذا الشخص.';
+
+  @override
+  String get deleteAccount => 'حذف الحساب';
+
+  @override
+  String get deleteAccountSubtitle => 'إزالة ملفك الشخصي وأماكنك';
+
+  @override
+  String get deleteAccountBody =>
+      'سيؤدي هذا إلى حذف ملفك الشخصي واسم المستخدم والأماكن والصور والمتابعات نهائيًا. لا يمكن التراجع عن ذلك.';
+
+  @override
+  String get confirmPasswordHint => 'كلمة المرور للتأكيد';
+
+  @override
+  String get deleteForever => 'حذف نهائي';
+
+  @override
+  String get errRecentLogin =>
+      'لحمايتك، سجّل الخروج ثم سجّل الدخول مرة أخرى، ثم حاول مجددًا.';
 }

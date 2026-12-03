@@ -590,6 +590,96 @@ class _AccountMenu extends ConsumerWidget {
     );
   }
 
+  /// Asks to be sure (and for the password, as Firebase wants a fresh
+  /// sign-in), then deletes the account's data and the account itself.
+  Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
+    final auth = ref.read(firebaseAuthProvider);
+    final current = auth.currentUser ?? user;
+    final email = current.email;
+    final usesPassword =
+        email != null &&
+        current.providerData.any((p) => p.providerId == 'password');
+    final password = TextEditingController();
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.deleteAccount),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.deleteAccountBody),
+            if (usesPassword) ...[
+              const SizedBox(height: AppSpace.md),
+              TextField(
+                controller: password,
+                obscureText: true,
+                autofocus: true,
+                decoration: InputDecoration(hintText: l10n.confirmPasswordHint),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              l10n.deleteForever,
+              style: TextStyle(color: AppColors.accent),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!(sure ?? false) || !context.mounted) {
+      return;
+    }
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final social = ref.read(socialProvider);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) =>
+          Center(child: CircularProgressIndicator(color: AppColors.accent)),
+    );
+    String? failure;
+    try {
+      // Before deleting anything, so a wrong password changes nothing.
+      if (usesPassword) {
+        await current.reauthenticateWithCredential(
+          EmailAuthProvider.credential(email: email, password: password.text),
+        );
+      }
+      await social.deleteAccountData(current.uid);
+      await current.delete();
+    } on FirebaseAuthException catch (error) {
+      failure = switch (error.code) {
+        'wrong-password' ||
+        'invalid-credential' ||
+        'missing-password' => l10n.errWrongCredentials,
+        'too-many-requests' => l10n.errTooManyAttempts,
+        'network-request-failed' => l10n.noConnection,
+        'requires-recent-login' => l10n.errRecentLogin,
+        _ => l10n.somethingWentWrong,
+      };
+    } catch (_) {
+      failure = l10n.somethingWentWrong;
+    }
+    if (failure == null) {
+      // Signed out now: back to the Account tab's sign-in form.
+      navigator.popUntil((route) => route.isFirst);
+    } else {
+      navigator.pop();
+      messenger.showSnackBar(SnackBar(content: Text(failure)));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Live, so a number verified here shows when coming back.
@@ -699,6 +789,21 @@ class _AccountMenu extends ConsumerWidget {
                         context,
                         context.l10n.aLittleHelp,
                         context.l10n.helpBody,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      decoration: GoldenHour.card(),
+                      clipBehavior: Clip.antiAlias,
+                      child: _SettingRow(
+                        iconWidget: Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                          color: AppColors.accent,
+                        ),
+                        title: context.l10n.deleteAccount,
+                        subtitle: context.l10n.deleteAccountSubtitle,
+                        onTap: () => _deleteAccount(context, ref),
                       ),
                     ),
                   ],

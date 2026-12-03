@@ -1122,4 +1122,69 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get worldEmpty => 'Kaydettiğin yerler ülkesini burada aydınlatır.';
+
+  @override
+  String get more => 'Daha fazla';
+
+  @override
+  String get reportPost => 'Gönderiyi bildir';
+
+  @override
+  String get reportAccount => 'Hesabı bildir';
+
+  @override
+  String get reportWhy => 'Bunu neden bildiriyorsun?';
+
+  @override
+  String get reasonSpam => 'Spam';
+
+  @override
+  String get reasonInappropriate => 'Çıplaklık veya uygunsuz içerik';
+
+  @override
+  String get reasonHarassment => 'Taciz veya nefret';
+
+  @override
+  String get reasonOther => 'Başka bir şey';
+
+  @override
+  String get reportSent => 'Bildirdiğin için teşekkürler. İnceleyeceğiz.';
+
+  @override
+  String get block => 'Engelle';
+
+  @override
+  String get unblock => 'Engeli kaldır';
+
+  @override
+  String blockConfirm(String name) {
+    return '$name engellensin mi?';
+  }
+
+  @override
+  String get blockBody =>
+      'Yerlerini, yorumlarını ve mesajlarını görmeyeceksin; birbirinizi takip etmeyi bırakacaksınız. Kendisine bildirilmez.';
+
+  @override
+  String get youBlocked => 'Bu kişiyi engelledin.';
+
+  @override
+  String get deleteAccount => 'Hesabı sil';
+
+  @override
+  String get deleteAccountSubtitle => 'Profilini ve yerlerini kaldır';
+
+  @override
+  String get deleteAccountBody =>
+      'Bu işlem profilini, kullanıcı adını, yerlerini, fotoğraflarını ve takiplerini kalıcı olarak siler. Geri alınamaz.';
+
+  @override
+  String get confirmPasswordHint => 'Onaylamak için şifren';
+
+  @override
+  String get deleteForever => 'Kalıcı olarak sil';
+
+  @override
+  String get errRecentLogin =>
+      'Güvenliğin için çıkış yapıp tekrar giriş yap, sonra yeniden dene.';
 }

@@ -2073,6 +2073,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Places you save light up their country here.'**
   String get worldEmpty;
+
+  /// No description provided for @more.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get more;
+
+  /// No description provided for @reportPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Report post'**
+  String get reportPost;
+
+  /// No description provided for @reportAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Report account'**
+  String get reportAccount;
+
+  /// No description provided for @reportWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are you reporting this?'**
+  String get reportWhy;
+
+  /// No description provided for @reasonSpam.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam'**
+  String get reasonSpam;
+
+  /// No description provided for @reasonInappropriate.
+  ///
+  /// In en, this message translates to:
+  /// **'Nudity or inappropriate content'**
+  String get reasonInappropriate;
+
+  /// No description provided for @reasonHarassment.
+  ///
+  /// In en, this message translates to:
+  /// **'Harassment or hate'**
+  String get reasonHarassment;
+
+  /// No description provided for @reasonOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Something else'**
+  String get reasonOther;
+
+  /// No description provided for @reportSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks for telling us. We\'ll review it.'**
+  String get reportSent;
+
+  /// No description provided for @block.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get block;
+
+  /// No description provided for @unblock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock'**
+  String get unblock;
+
+  /// No description provided for @blockConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Block {name}?'**
+  String blockConfirm(String name);
+
+  /// No description provided for @blockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You won\'t see their places, comments or messages, and you\'ll stop following each other. They won\'t be told.'**
+  String get blockBody;
+
+  /// No description provided for @youBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'You blocked this person.'**
+  String get youBlocked;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove your profile and places'**
+  String get deleteAccountSubtitle;
+
+  /// No description provided for @deleteAccountBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently deletes your profile, username, places, photos and follows. It can\'t be undone.'**
+  String get deleteAccountBody;
+
+  /// No description provided for @confirmPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password, to confirm'**
+  String get confirmPasswordHint;
+
+  /// No description provided for @deleteForever.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete forever'**
+  String get deleteForever;
+
+  /// No description provided for @errRecentLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'For your safety, sign out and sign in again, then try once more.'**
+  String get errRecentLogin;
 }
 
 class _AppLocalizationsDelegate

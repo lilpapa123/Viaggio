@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:favorite_places/data/sample_posts.dart';
 import 'package:favorite_places/providers/auth_provider.dart';
+import 'package:favorite_places/providers/social_provider.dart';
 import 'package:favorite_places/providers/user_palces.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -60,15 +61,19 @@ final _sampleCommentsProvider =
       _SampleComments.new,
     );
 
-/// Comments on a place, oldest first.
+/// Comments on a place, oldest first, without those of people I blocked.
 final commentsProvider = StreamProvider.family<List<PostComment>, String>((
   ref,
   placeId,
 ) {
+  final blocked = ref.watch(blockedIdsProvider).value ?? const {};
   if (_isSamplePlace(placeId)) {
-    return Stream.value(
-      ref.watch(_sampleCommentsProvider)[placeId] ?? sampleComments(placeId),
-    );
+    return Stream.value([
+      for (final c
+          in ref.watch(_sampleCommentsProvider)[placeId] ??
+              sampleComments(placeId))
+        if (!blocked.contains(c.uid)) c,
+    ]);
   }
   // Listens again after signing in: the rules only let signed-in users read.
   ref.watch(authStateProvider.select((a) => a.value?.uid));
@@ -82,14 +87,15 @@ final commentsProvider = StreamProvider.family<List<PostComment>, String>((
       .map(
         (snap) => [
           for (final doc in snap.docs)
-            PostComment(
-              uid: doc.data()['uid'] as String? ?? '',
-              text: doc.data()['text'] as String? ?? '',
-              // Null until the server confirms a comment just written.
-              createdAt:
-                  (doc.data()['createdAt'] as Timestamp?)?.toDate() ??
-                  DateTime.now(),
-            ),
+            if (!blocked.contains(doc.data()['uid']))
+              PostComment(
+                uid: doc.data()['uid'] as String? ?? '',
+                text: doc.data()['text'] as String? ?? '',
+                // Null until the server confirms a comment just written.
+                createdAt:
+                    (doc.data()['createdAt'] as Timestamp?)?.toDate() ??
+                    DateTime.now(),
+              ),
         ],
       );
 });

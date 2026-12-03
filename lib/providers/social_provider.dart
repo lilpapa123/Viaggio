@@ -134,6 +134,77 @@ Future<void> toggleFollow(
   await (following ? social.unfollow(me, other) : social.follow(me, other));
 }
 
+/// Sample people blocked during this run; they exist only on this phone.
+class _SampleBlocks extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void toggle(String uid) =>
+      state = state.contains(uid) ? ({...state}..remove(uid)) : {...state, uid};
+}
+
+final _sampleBlocksProvider = NotifierProvider<_SampleBlocks, Set<String>>(
+  _SampleBlocks.new,
+);
+
+/// Uids the signed-in user blocked (`users/{me}/blocked/{uid}`). Their
+/// places, comments and chats are hidden from them.
+final blockedIdsProvider = StreamProvider<Set<String>>((ref) {
+  final uid = ref.watch(_myUid);
+  if (uid == null) {
+    return Stream.value(const {});
+  }
+  final samples = ref.watch(_sampleBlocksProvider);
+  return ref
+      .watch(firestoreProvider)
+      .collection('users/$uid/blocked')
+      .snapshots()
+      .map((snap) => {for (final doc in snap.docs) doc.id, ...samples});
+});
+
+/// Blocks [other], or unblocks when [blocked]. Blocking also ends follows
+/// both ways.
+Future<void> toggleBlock(
+  WidgetRef ref, {
+  required String me,
+  required String other,
+  required bool blocked,
+}) async {
+  if (isSampleUid(other)) {
+    ref.read(_sampleBlocksProvider.notifier).toggle(other);
+    if (!blocked && ref.read(_sampleFollowsProvider).contains(other)) {
+      ref.read(_sampleFollowsProvider.notifier).toggle(other);
+    }
+    return;
+  }
+  final social = ref.read(socialProvider);
+  await (blocked ? social.unblock(me, other) : social.block(me, other));
+}
+
+/// Why something was reported; stored as its name.
+enum ReportReason { spam, inappropriate, harassment, other }
+
+/// Sends a report for the app's owner to review in the Firebase console.
+/// Reports about sample people go nowhere.
+Future<void> report(
+  WidgetRef ref, {
+  required String reporter,
+  required String uid,
+  required ReportReason reason,
+  String? placeId,
+}) async {
+  if (isSampleUid(uid)) {
+    return;
+  }
+  await ref.read(firestoreProvider).collection('reports').add({
+    'reporter': reporter,
+    'uid': uid,
+    'placeId': ?placeId,
+    'reason': reason.name,
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+}
+
 /// (followers, following) for [uid], counted by the server.
 final followCountsProvider = FutureProvider.autoDispose
     .family<(int, int), String>((ref, uid) async {
@@ -212,7 +283,12 @@ final discoverLimitProvider = NotifierProvider<DiscoverLimit, int>(
 final discoverProvider = StreamProvider<List<(String, Place)>>((ref) {
   final me = ref.watch(_myUid);
   final limit = ref.watch(discoverLimitProvider);
-  final samples = showSamplePosts ? samplePosts() : const <(String, Place)>[];
+  final blocked = ref.watch(blockedIdsProvider).value ?? const {};
+  final samples = [
+    if (showSamplePosts)
+      for (final post in samplePosts())
+        if (!blocked.contains(post.$1)) post,
+  ];
   if (me == null) {
     return Stream.value(samples);
   }
@@ -227,7 +303,8 @@ final discoverProvider = StreamProvider<List<(String, Place)>>((ref) {
       .map(
         (snap) => [
           for (final doc in snap.docs)
-            if (doc.data()['ownerUid'] case final String owner)
+            if (doc.data()['ownerUid'] case final String owner
+                when !blocked.contains(owner))
               (owner, Place.fromFirestore(doc.id, doc.data())),
           ...samples,
         ]..sort((a, b) => b.$2.createdAt.compareTo(a.$2.createdAt)),
@@ -255,6 +332,70 @@ class Social {
             ..delete(_db.doc('users/$me/following/$other'))
             ..delete(_db.doc('users/$other/followers/$me')))
           .commit();
+
+  Future<void> block(String me, String other) =>
+      (_db.batch()
+            ..set(_db.doc('users/$me/blocked/$other'), {
+              'at': FieldValue.serverTimestamp(),
+            })
+            ..delete(_db.doc('users/$me/following/$other'))
+            ..delete(_db.doc('users/$other/followers/$me'))
+            ..delete(_db.doc('users/$me/followers/$other'))
+            ..delete(_db.doc('users/$other/following/$me')))
+          .commit();
+
+  Future<void> unblock(String me, String other) =>
+      _db.doc('users/$me/blocked/$other').delete();
+
+  /// Deletes everything [uid] owns: places, photos, follows both ways,
+  /// blocks, then the profile and its username. Comments and chat messages
+  /// they wrote stay, without a profile behind them.
+  Future<void> deleteAccountData(String uid) async {
+    final refs = <DocumentReference<Map<String, dynamic>>>[];
+    Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> docs(
+      Query<Map<String, dynamic>> query,
+    ) async => (await query.get()).docs;
+
+    for (final doc in await docs(
+      _db.collection('places').where('ownerUid', isEqualTo: uid),
+    )) {
+      refs.add(doc.reference);
+    }
+    for (final doc in await docs(
+      _db.collection('photos').where('ownerUid', isEqualTo: uid),
+    )) {
+      refs.add(doc.reference);
+    }
+    for (final doc in await docs(_db.collection('users/$uid/following'))) {
+      refs
+        ..add(doc.reference)
+        ..add(_db.doc('users/${doc.id}/followers/$uid'));
+    }
+    for (final doc in await docs(_db.collection('users/$uid/followers'))) {
+      refs
+        ..add(doc.reference)
+        ..add(_db.doc('users/${doc.id}/following/$uid'));
+    }
+    for (final doc in await docs(_db.collection('users/$uid/blocked'))) {
+      refs.add(doc.reference);
+    }
+    // Firestore takes at most 500 writes per batch.
+    for (var i = 0; i < refs.length; i += 450) {
+      final batch = _db.batch();
+      for (final ref in refs.skip(i).take(450)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+    // Together: the rules check the profile and its username as a pair.
+    final userRef = _db.doc('users/$uid');
+    final username = (await userRef.get()).data()?['usernameLower'] as String?;
+    final batch = _db.batch()..delete(userRef);
+    if (username != null) {
+      batch.delete(_db.doc('usernames/$username'));
+    }
+    await batch.commit();
+  }
 
   /// Saves the public profile all at once. A null [username] or [bio] is
   /// left as it is. False, with nothing written, when the username is taken.

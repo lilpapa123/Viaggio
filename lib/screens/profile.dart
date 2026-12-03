@@ -13,6 +13,7 @@ import 'package:favorite_places/widgets/cover_post_card.dart';
 import 'package:favorite_places/widgets/page_header.dart';
 import 'package:favorite_places/widgets/pill_button.dart';
 import 'package:favorite_places/widgets/places_two_columns.dart';
+import 'package:favorite_places/widgets/safety_sheet.dart';
 import 'package:favorite_places/widgets/social_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +36,7 @@ class ProfileScreen extends ConsumerWidget {
     final places = ref.watch(placesOfUserProvider(uid)).value ?? const [];
     final name = profile?.name ?? '';
     final me = ref.watch(authStateProvider).value?.uid;
+    final blocked = ref.watch(blockedIdsProvider).value?.contains(uid) ?? false;
 
     return Scaffold(
       body: SafeArea(
@@ -56,6 +58,13 @@ class ProfileScreen extends ConsumerWidget {
                     semanticLabel: context.l10n.back,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
+                  const Spacer(),
+                  if (me != null && me != uid)
+                    CircleIconButton(
+                      icon: Icon(Icons.more_horiz, color: AppColors.accent),
+                      semanticLabel: context.l10n.more,
+                      onPressed: () => showSafetySheet(context, uid: uid),
+                    ),
                 ],
               ),
             ),
@@ -104,7 +113,17 @@ class ProfileScreen extends ConsumerWidget {
                     EarnedBadgesRow(places: places, showNext: false),
                   ],
                   const SizedBox(height: AppSpace.lg),
-                  if (me != null && me != uid)
+                  if (blocked) ...[
+                    Text(context.l10n.youBlocked, style: AppText.meta()),
+                    const SizedBox(height: AppSpace.sm),
+                    PillButton(
+                      label: context.l10n.unblock,
+                      variant: PillButtonVariant.soft,
+                      expanded: true,
+                      onPressed: () =>
+                          toggleBlock(ref, me: me!, other: uid, blocked: true),
+                    ),
+                  ] else if (me != null && me != uid)
                     Row(
                       children: [
                         Expanded(child: FollowButton(uid: uid)),
@@ -121,7 +140,9 @@ class ProfileScreen extends ConsumerWidget {
                       ],
                     ),
                   const SizedBox(height: AppSpace.xxl),
-                  if (places.isEmpty)
+                  if (blocked)
+                    const SizedBox.shrink()
+                  else if (places.isEmpty)
                     Center(
                       child: Text(
                         context.l10n.noPlacesYet,
@@ -129,7 +150,7 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                     ),
                   PlacesTwoColumns(
-                    places: places,
+                    places: blocked ? const [] : places,
                     onTap: (place) => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (ctx) => PostScreen(owner: uid, place: place),

@@ -2,10 +2,12 @@ import 'dart:ui';
 
 import 'package:favorite_places/l10n/l10n.dart';
 import 'package:favorite_places/models/place.dart';
+import 'package:favorite_places/providers/auth_provider.dart';
 import 'package:favorite_places/providers/social_provider.dart';
 import 'package:favorite_places/theme/app_theme.dart';
 import 'package:favorite_places/widgets/place_photo.dart';
 import 'package:favorite_places/widgets/post_sheets.dart';
+import 'package:favorite_places/widgets/safety_sheet.dart';
 import 'package:favorite_places/widgets/social_widgets.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -136,6 +138,31 @@ class CoverPostCard extends StatelessWidget {
                             icon: CupertinoIcons.paperplane,
                             label: l10n.share,
                             onTap: () => showShareSheet(context, owner, place),
+                          ),
+                          // Report and Block, for other people's posts.
+                          Consumer(
+                            builder: (context, ref, _) {
+                              final me = ref.watch(
+                                authStateProvider.select((a) => a.value?.uid),
+                              );
+                              if (me == null || me == owner) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  start: AppSpace.sm,
+                                ),
+                                child: _PhotoAction(
+                                  icon: CupertinoIcons.ellipsis,
+                                  label: l10n.more,
+                                  onTap: () => showSafetySheet(
+                                    context,
+                                    uid: owner,
+                                    place: place,
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),

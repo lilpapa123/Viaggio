@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:favorite_places/data/sample_posts.dart';
 import 'package:favorite_places/models/place.dart';
 import 'package:favorite_places/providers/auth_provider.dart';
+import 'package:favorite_places/providers/social_provider.dart';
 import 'package:favorite_places/providers/user_palces.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -222,10 +223,15 @@ final messagesProvider = StreamProvider.family<List<ChatMessage>, Chat>((
   if (ref.watch(_myUid) == null) {
     return Stream.value(const []);
   }
+  // In a group, people I blocked are still members; only their words hide.
+  final blocked = ref.watch(blockedIdsProvider).value ?? const {};
   if (chat._isSample) {
-    return Stream.value(
-      ref.watch(_sampleChatsProvider)[chat.id]?.$2 ?? const [],
-    );
+    return Stream.value([
+      for (final m
+          in ref.watch(_sampleChatsProvider)[chat.id]?.$2 ??
+              const <ChatMessage>[])
+        if (!blocked.contains(m.uid)) m,
+    ]);
   }
   // shortcut: newest 200 only, no paging; page once chats get that long.
   return ref
@@ -237,12 +243,13 @@ final messagesProvider = StreamProvider.family<List<ChatMessage>, Chat>((
       .map(
         (snap) => [
           for (final doc in snap.docs.reversed)
-            ChatMessage(
-              uid: doc.data()['uid'] as String? ?? '',
-              text: doc.data()['text'] as String? ?? '',
-              createdAt: _time(doc.data()['createdAt']),
-              post: SharedPost.fromData(doc.data()['post']),
-            ),
+            if (!blocked.contains(doc.data()['uid']))
+              ChatMessage(
+                uid: doc.data()['uid'] as String? ?? '',
+                text: doc.data()['text'] as String? ?? '',
+                createdAt: _time(doc.data()['createdAt']),
+                post: SharedPost.fromData(doc.data()['post']),
+              ),
         ],
       );
 });
@@ -261,6 +268,10 @@ final chatsProvider = StreamProvider<List<ChatSummary>>((ref) {
         lastAt: messages.last.createdAt,
       ),
   ];
+  final blocked = ref.watch(blockedIdsProvider).value ?? const {};
+  // A two-person chat with someone I blocked is hidden.
+  bool shown(Chat chat) => chat.isGroup || !chat.members.any(blocked.contains);
+  samples.retainWhere((s) => shown(s.chat));
   int newestFirst(ChatSummary a, ChatSummary b) => b.lastAt.compareTo(a.lastAt);
   // shortcut: newest 50 chats only; page once people have more.
   final saved = ref
@@ -273,11 +284,13 @@ final chatsProvider = StreamProvider<List<ChatSummary>>((ref) {
       .map(
         (snap) => [
           for (final doc in snap.docs)
-            ChatSummary(
-              chat: Chat.fromDoc(doc.id, doc.data()),
-              lastText: doc.data()['lastText'] as String? ?? '',
-              lastAt: _time(doc.data()['lastAt']),
-            ),
+            if (Chat.fromDoc(doc.id, doc.data()) case final chat
+                when shown(chat))
+              ChatSummary(
+                chat: chat,
+                lastText: doc.data()['lastText'] as String? ?? '',
+                lastAt: _time(doc.data()['lastAt']),
+              ),
           ...samples,
         ]..sort(newestFirst),
       );

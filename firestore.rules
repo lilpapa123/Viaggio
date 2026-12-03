@@ -60,17 +60,42 @@ service cloud.firestore {
         && (keepsUsername() || releasedOldClaim());
       allow delete: if isMe(uid) && releasedOldClaim();
 
-      // I manage who I follow.
+      // I manage who I follow. Someone who blocks me, or deletes their
+      // account, may take themselves off my list.
       match /following/{other} {
         allow read: if signedIn();
         allow write: if isMe(uid);
+        allow delete: if isMe(other);
       }
 
-      // Each follower adds or removes only their own entry.
+      // Each follower adds or removes only their own entry. I may remove a
+      // follower when I block them or delete my account.
       match /followers/{other} {
         allow read: if signedIn();
         allow write: if isMe(other);
+        allow delete: if isMe(uid);
       }
+
+      // People I blocked; only I see or change the list.
+      match /blocked/{other} {
+        allow read, write: if isMe(uid);
+      }
+    }
+
+    // Reports for the app's owner to review in the console. Nobody reads
+    // them in the app; each person files their own.
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['reporter', 'uid', 'placeId', 'reason', 'createdAt'])
+        && request.resource.data.reporter == request.auth.uid
+        && request.resource.data.uid is string
+        && request.resource.data.uid.size() <= 200
+        && (!('placeId' in request.resource.data)
+          || (request.resource.data.placeId is string
+            && request.resource.data.placeId.size() <= 200))
+        && request.resource.data.reason in ['spam', 'inappropriate', 'harassment', 'other']
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
     }
 
     // One document per username. A claim and the profile showing it are

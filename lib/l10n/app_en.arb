@@ -583,5 +583,32 @@
   },
   "zoomIn": "Zoom in",
   "zoomOut": "Zoom out",
-  "worldEmpty": "Places you save light up their country here."
+  "worldEmpty": "Places you save light up their country here.",
+  "more": "More",
+  "reportPost": "Report post",
+  "reportAccount": "Report account",
+  "reportWhy": "Why are you reporting this?",
+  "reasonSpam": "Spam",
+  "reasonInappropriate": "Nudity or inappropriate content",
+  "reasonHarassment": "Harassment or hate",
+  "reasonOther": "Something else",
+  "reportSent": "Thanks for telling us. We'll review it.",
+  "block": "Block",
+  "unblock": "Unblock",
+  "blockConfirm": "Block {name}?",
+  "blockBody": "You won't see their places, comments or messages, and you'll stop following each other. They won't be told.",
+  "youBlocked": "You blocked this person.",
+  "deleteAccount": "Delete account",
+  "deleteAccountSubtitle": "Remove your profile and places",
+  "deleteAccountBody": "This permanently deletes your profile, username, places, photos and follows. It can't be undone.",
+  "confirmPasswordHint": "Your password, to confirm",
+  "deleteForever": "Delete forever",
+  "errRecentLogin": "For your safety, sign out and sign in again, then try once more.",
+  "@blockConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }
