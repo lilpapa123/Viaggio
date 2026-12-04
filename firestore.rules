@@ -43,6 +43,35 @@ service cloud.firestore {
         || !existsAfter(claimPath(resource.data.usernameLower));
     }
 
+    // Has [uid] blocked the signed-in user?
+    function blockedBy(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid)/blocked/$(request.auth.uid));
+    }
+
+    // Only the fields the app writes, so nobody adds things like verified: true.
+    // On update, only changed fields are checked, so older documents keep working.
+    function onlyFields(allowed) {
+      return request.resource.data.keys().hasOnly(allowed);
+    }
+
+    function onlyChanges(allowed) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+
+    function profileFields() {
+      return ['displayName', 'displayNameLower', 'username', 'usernameLower',
+        'bio', 'photoUrl', 'worldRegions'];
+    }
+
+    // Names up to 50 visible characters, 15 UTF-16 units per emoji.
+    function validProfile(data) {
+      return validBio(data)
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 750))
+        && (!('displayNameLower' in data) || (data.displayNameLower is string && data.displayNameLower.size() <= 750))
+        && (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 300))
+        && (!('worldRegions' in data) || (data.worldRegions is list && data.worldRegions.size() <= 500));
+    }
+
     function keepsUsername() {
       return 'usernameLower' in resource.data
         && 'usernameLower' in request.resource.data
@@ -52,10 +81,12 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn();
       allow create: if isMe(uid)
-        && validBio(request.resource.data)
+        && onlyFields(profileFields())
+        && validProfile(request.resource.data)
         && ownsUsername(uid, request.resource.data);
       allow update: if isMe(uid)
-        && validBio(request.resource.data)
+        && onlyChanges(profileFields())
+        && validProfile(request.resource.data)
         && ownsUsername(uid, request.resource.data)
         && (keepsUsername() || releasedOldClaim());
       allow delete: if isMe(uid) && releasedOldClaim();
@@ -68,12 +99,13 @@ service cloud.firestore {
         allow delete: if isMe(other);
       }
 
-      // Each follower adds or removes only their own entry. I may remove a
-      // follower when I block them or delete my account.
+      // Each follower adds or removes only their own entry, and can't follow
+      // someone who blocked them. I may remove a follower when I block them
+      // or delete my account.
       match /followers/{other} {
         allow read: if signedIn();
-        allow write: if isMe(other);
-        allow delete: if isMe(uid);
+        allow create, update: if isMe(other) && !blockedBy(uid);
+        allow delete: if isMe(other) || isMe(uid);
       }
 
       // People I blocked; only I see or change the list.
@@ -113,15 +145,43 @@ service cloud.firestore {
           || getAfter(profilePath(request.auth.uid)).data.get('usernameLower', '') != name);
     }
 
+    // The app allows 200 visible characters in a note and 10 photos;
+    // localImagePath is how older places stored their one photo.
+    function placeFields() {
+      return ['ownerUid', 'title', 'category', 'note', 'createdAt', 'photos',
+        'location', 'localImagePath'];
+    }
+
+    function validPlace(data) {
+      return (!('title' in data) || (data.title is string && data.title.size() <= 1500))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 50))
+        && (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 3000))
+        && (!('photos' in data) || (data.photos is list && data.photos.size() <= 10))
+        && (!('location' in data) || data.location == null
+          || (data.location is map
+            && data.location.keys().hasOnly(['latitude', 'longitude', 'name', 'street', 'area', 'city', 'country'])));
+    }
+
     match /places/{placeId} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      // createdAt orders Discover, so it can't be in the future (10 minutes
+      // of leeway for a phone's clock), or a post would stay on top forever.
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && onlyFields(placeFields())
+        && validPlace(request.resource.data)
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt <= request.time.toMillis() + 600000;
       allow update: if signedIn()
         && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.ownerUid == request.auth.uid;
+        && request.resource.data.ownerUid == request.auth.uid
+        && onlyChanges(placeFields())
+        && !('createdAt' in request.resource.data.diff(resource.data).affectedKeys())
+        && validPlace(request.resource.data);
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
 
-      // Anyone signed in may comment as themselves; only the writer deletes.
+      // Anyone signed in may comment as themselves, except on the places of
+      // someone who blocked them; only the writer deletes.
       // The app allows 500 visible characters, 15 UTF-16 units per emoji.
       match /comments/{commentId} {
         allow read: if signedIn();
@@ -132,7 +192,7 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 7500
           && request.resource.data.createdAt == request.time
-          && exists(/databases/$(database)/documents/places/$(placeId));
+          && !blockedBy(get(/databases/$(database)/documents/places/$(placeId)).data.ownerUid);
         allow update: if false;
         allow delete: if signedIn() && resource.data.uid == request.auth.uid;
       }
@@ -140,13 +200,15 @@ service cloud.firestore {
 
     // Place photos, one JPEG per document (the app keeps them under 900 KB).
     // Anyone signed in can see them, like the places; only the owner adds or
-    // removes theirs.
+    // removes theirs, for their own place or their profile.
     match /photos/{photoId} {
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['ownerUid', 'placeId', 'data'])
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.placeId is string
+        && (request.resource.data.placeId == 'profile'
+          || get(/databases/$(database)/documents/places/$(request.resource.data.placeId)).data.ownerUid == request.auth.uid)
         && request.resource.data.data is bytes
         && request.resource.data.data.size() <= 1000000;
       allow update: if false;
@@ -176,9 +238,28 @@ service cloud.firestore {
           && (!('photo' in data) || (data.photo is bytes && data.photo.size() <= 102400));
       }
 
+      function otherInDirect() {
+        let ids = chatId.split('_');
+        return ids[0] == request.auth.uid ? ids[1] : ids[0];
+      }
+
+      // A group can't include someone who blocked its maker (9 members at most).
+      function noMemberBlockedMe(members) {
+        return (members.size() <= 1 || !blockedBy(members[1]))
+          && (members.size() <= 2 || !blockedBy(members[2]))
+          && (members.size() <= 3 || !blockedBy(members[3]))
+          && (members.size() <= 4 || !blockedBy(members[4]))
+          && (members.size() <= 5 || !blockedBy(members[5]))
+          && (members.size() <= 6 || !blockedBy(members[6]))
+          && (members.size() <= 7 || !blockedBy(members[7]))
+          && (members.size() <= 8 || !blockedBy(members[8]));
+      }
+
+      // Someone who blocked me gets no more messages from me.
       function validDirect(data) {
         return direct()
           && request.auth.uid in chatId.split('_')
+          && !blockedBy(otherInDirect())
           && data.members == chatId.split('_')
           && data.members[0] != data.members[1]
           && !('name' in data);
@@ -195,7 +276,8 @@ service cloud.firestore {
             && request.resource.data.members[0] == request.auth.uid
             && request.resource.data.members.size() >= 3
             && request.resource.data.members.size() <= 9
-            && request.resource.data.members.toSet().size() == request.resource.data.members.size()));
+            && request.resource.data.members.toSet().size() == request.resource.data.members.size()
+            && noMemberBlockedMe(request.resource.data.members)));
       // A two-person chat changes with each message. In a group, a message
       // changes only the last message. The group's maker, first in
       // members, is its admin: only they change the name and photo, and
@@ -229,7 +311,7 @@ service cloud.firestore {
           && ((direct() && request.auth.uid in chatId.split('_'))
             || request.auth.uid in get(chatPath()).data.members);
         allow create: if signedIn()
-          && ((direct() && request.auth.uid in chatId.split('_'))
+          && ((direct() && request.auth.uid in chatId.split('_') && !blockedBy(otherInDirect()))
             || request.auth.uid in getAfter(chatPath()).data.members)
           && request.resource.data.keys().hasOnly(['uid', 'text', 'createdAt', 'post'])
           && request.resource.data.uid == request.auth.uid
